@@ -29,6 +29,7 @@ the thing it's checking belongs in the game, not in the shared script.
 - **No attributes or tags on scripts.** They aren't written to disk and can be lost.
 - **A game uses the same `<Id>` everywhere:** its scripts, its assets and its referee.
 - **Git holds the code only.** Mazes, lighting and settings are backed up by Roblox's version history.
+- **Push to GitHub with every commit.** The repo is public, so check for passwords and keys first.
 - **Every commit message starts with the place version it matches**, like `v24: Add the toss game`.
   Save the place first, use that version number, then commit. To roll back, restore both: the commit and
   the same version in Roblox's version history. Otherwise the code may expect mazes or remotes that
