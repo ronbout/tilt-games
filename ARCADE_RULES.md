@@ -1,0 +1,117 @@
+# Tilt Games: how the arcade is built
+
+One Roblox experience, many small games, and the phone is the controller. We call the controller
+system **Hands On**. The game lives in the "Tilt Games" place in Roblox; its code is also kept here.
+
+## The one big rule
+
+**Shared parts never know which game they're in.** If a shared script needs an `if game == "Maze"`,
+the thing it's checking belongs in the game, not in the shared script.
+
+## Where everything lives
+
+| Place in Studio | On disk | What it is |
+|---|---|---|
+| `ReplicatedStorage/Shared/Arcade` | `src/Shared/Arcade` | Shared: `TiltMath`, `SkinCatalog`, `GameCatalog` |
+| `ReplicatedStorage/Shared/Games/<Id>` | `src/Shared/Games/<Id>` | One game's scripts: `Info`, `Client`, and any others |
+| `ServerScriptService/Server` | `src/Server` | Shared, on the server: `ArcadeServer`, `PlayerData`, `Leaderboards` |
+| `ServerScriptService/Server/Games/<Id>` | `src/Server/Games` | That game's referee |
+| `StarterPlayerScripts/Client/Arcade` | `src/Client/Arcade` | Shared, on the phone: `ArcadeUI`, `PhoneSetup`, `TiltInput`, `RollingBall`, `BallLook`, `Effects` |
+| `ReplicatedStorage/Assets/<Id>` | not synced | One game's models, such as the mazes |
+| `ReplicatedStorage/Remotes` | not synced | Messages between phone and server |
+
+`Shared`, `Server` and `Client` are the three folders Script Sync copies to disk.
+
+## Rules for Script Sync and git
+
+- **Only scripts and folders go inside `Shared`, `Server` and `Client`.** Script Sync ignores everything
+  else, so models, remotes and sounds go in `Assets` or `Remotes`.
+- **No attributes or tags on scripts.** They aren't written to disk and can be lost.
+- **A game uses the same `<Id>` everywhere:** its scripts, its assets and its referee.
+- **Git holds the code only.** Mazes, lighting and settings are backed up by Roblox's version history.
+- **Every commit message starts with the place version it matches**, like `v24: Add the toss game`.
+  Save the place first, use that version number, then commit. To roll back, restore both: the commit and
+  the same version in Roblox's version history. Otherwise the code may expect mazes or remotes that
+  aren't there.
+- Edit a script in Studio or on disk, not both at once.
+- If Studio asks "Keep Studio" or "Keep Disk", read the list of changes first. Commit before choosing.
+- Switching git branches changes the open place straight away. Commit first, and never publish from a
+  half-finished branch.
+
+The maze is the worked example. Copy its shape.
+
+## Adding a game
+
+1. **Pick an id** and never change it. It is the folder name and the key progress is saved under.
+2. **`Shared/Games/<Id>/Info`** returns `name`, `order`, `maxStars` and `starsOf(save)`.
+   `starsOf` must cope with an empty save. Stars from every game add up to unlock skins.
+3. **`Shared/Games/<Id>/Client`** has `start(kit)` and returns `{ openMenu }`. Use only what is in the kit:
+
+   | Kit | For |
+   |---|---|
+   | `kit.save`, `kit.assets`, `kit.stars()` | Progress, the game's folder in `Assets`, total stars |
+   | `kit.phone.prepare(fn)` | Learn this phone's directions the first time. Call before every start |
+   | `kit.phone.awaitFlat(fn)` / `.cancel()` | Wait for a flat phone / stop waiting. Call `cancel` in `openMenu` |
+   | `kit.tilt.read()` / `.hasMotion()` / `.keysUsed` | Steering, sensor present, keyboard used |
+   | `kit.newBall(position)` | The ball in the player's skin: `popUp`, `dropInto`, `push`, `getMood`... |
+   | `kit.effects` | Sounds, confetti, `buzz()` |
+   | `kit.ui` | `newMenuRow`, `newBar`, `newLabel`, `newButton`, `onlyIn`, `setMode`, `showMessage` |
+   | `kit.showMenu()`, `kit.setBoard(board)` | Show the menu, describe the Top 10 |
+   | `kit.newlyUnlockedSkin(starsBefore)` | The skin just earned, if any |
+   | `kit.send(...)`, `kit.request(...)` | Talk to this game's referee |
+
+4. **`Server/Games/<Id>`** (the referee) returns `newSave`, `mergeSave`, `onEvent`,
+   `onRequest` and `boards` (`{}` if there are none).
+5. Run the checklist at the bottom.
+
+**Not built yet:** a home screen for choosing a game. The arcade opens the first game directly, and
+the Top 10 button, camera and `Workspace.Arena` tray still assume one game. The second game has to add
+the home screen, and a way to stop a game when the player leaves it.
+
+## Rules for saved progress
+
+- Players' progress is the one thing we can't rebuild. When in doubt, don't touch it.
+- `mergeSave` always keeps the better result, so an old copy can never erase a new one.
+- Never rename or delete a saved field. Add new ones.
+- The old top-level `best` and `bestRun` are still read, through the maze's `readLegacy`. Leave them.
+- Never change a leaderboard's `store` name: the list would start again from nothing.
+- Studio uses separate `_Studio` stores, so testing never touches real players.
+
+## Rules for fairness
+
+- The phone says what happened; the server decides whether to believe it.
+- Time everything on the server too, and reject anything impossible.
+- Ranked play is phone controls only. Reset `keysUsed` at the start and check it at the end.
+
+## What we learned about phones
+
+- **Phones disagree about which way is which.** The first Android phone and the first iPhone we tried
+  reported different directions. Never assume; always go through `kit.phone.prepare`.
+- Directions are remembered per player and per screen size, because Roblox doesn't say which device it is.
+- Nobody finds a small calibrate link. Setup has to appear by itself.
+- A tilted start feels like a broken game, so check for flat first and always offer "Start anyway".
+- Lock the screen to portrait, or it rotates while you tilt.
+- Measure the screen with `kit.ui.fullScreenSize()`. The camera's own size leaves out the notch area.
+- **Lift and toss games:** ask for a short, quick lift with both hands on the phone. Never ask for a throw,
+  and never reward a harder movement beyond a gentle limit. Not yet tried on a real phone.
+- Roblox's newer motion controls can't be published yet (December 2026). When they can, only
+  `TiltInput` should need to change.
+
+## Look and feel
+
+- Purple, yellow and chunky, like the artwork. Take colors from `kit.ui.colors`.
+- The ball must stand out from every floor, wall and hole in every skin.
+- Every fall and every win gets a sound, a buzz and a face.
+
+## Checklist before publishing
+
+- [ ] Fake phone test: in Studio, set the `FakeGravity` attribute on Workspace from the client
+- [ ] First-time setup on a simulated device the game hasn't seen
+- [ ] Every level can be finished using tilt alone
+- [ ] Losing, restarting and going back to the menu, including halfway through
+- [ ] Leave and come back: progress, skin and phone directions are still there
+- [ ] An existing player's old progress still loads
+- [ ] The server refuses skipped, repeated and impossibly fast results
+- [ ] It fits a phone with a notch, and a tablet
+- [ ] No errors in the output
+- [ ] Tried on a real Android phone and a real iPhone

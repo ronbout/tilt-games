@@ -1,0 +1,17 @@
+# Roblox place files and Studio locks: the place itself lives in Roblox
+*.rbxl
+*.rbxlx
+*.rbx
+*.lock
+
+# Generated for editors
+sourcemap.json
+
+# Local settings and secrets
+.claude/settings.local.json
+.env
+.vscode/
+
+# Windows
+Thumbs.db
+desktop.ini
