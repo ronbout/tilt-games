@@ -6,7 +6,7 @@
 local RunService = game:GetService("RunService")
 
 -- Tuning
-local GRAVITY = 60 -- studs/s^2; gentle, to give time to react
+local GRAVITY = 60 -- studs/s^2, before a world's pace
 local BOUNCINESS = 0.75 -- 1 would bounce forever without a lift
 local PADDLE_POWER = 15.5 -- studs/s of paddle for each m/s of phone
 local FULL_SPEED = 0.85 -- m/s; lifting harder than this gains nothing, so nobody needs to
@@ -22,11 +22,22 @@ local PADDLE_TOP = 10
 local CAMERA_FOV = 40
 local CAMERA_LEAN = 30 -- degrees from straight down, so the height of the ball shows
 
+-- Pace speeds up everything about the ball, so bounces are the same height but quicker. Gravity grows with
+-- pace squared. These match the real worlds if the 3 stud ball is a 40 mm table tennis ball (Earth is
+-- 735 studs/s^2). At pace 1, as first tried, gravity was half the Moon's and felt like slow motion.
+local WORLDS = {
+	{ name = "Moon", pace = 1.42 },
+	{ name = "Mars", pace = 2.15 },
+	{ name = "Earth", pace = 3.5 },
+}
+local FIRST_WORLD = 2
+
 local PADDLE_COLOR = Color3.fromRGB(150, 24, 36)
 local HIT_COLOR = Color3.fromRGB(255, 214, 90)
 local FLAT = Vector3.new(1, 0, 1)
 
-type Hit = { at: number, used: number, normal: Vector3, reported: boolean }
+-- before, after: how many seconds either side of the bounce belong to it rather than to its neighbors
+type Hit = { at: number, used: number, normal: Vector3, reported: boolean, judged: boolean, before: number, after: number }
 
 local PaddleTest = {}
 
@@ -43,7 +54,9 @@ function PaddleTest.new(kit: any): { open: () -> (), close: () -> () }
 	local radius = 1.5
 	local state: "closed" | "waiting" | "playing" | "over" = "closed"
 	local position, velocity = center, Vector3.zero
-	local bounces, best = 0, 0
+	local world = FIRST_WORLD
+	local bounces = 0
+	local best: { [number]: number } = {} -- most bounces on each world
 	local missed = false -- it has dropped past the paddle
 	local hit: Hit? = nil
 	local lastTiming = ""
@@ -136,7 +149,7 @@ function PaddleTest.new(kit: any): { open: () -> (), close: () -> () }
 		lift.stop()
 		ball.hide()
 		effects.ballLost()
-		best = math.max(best, bounces)
+		best[world] = math.max(best[world] or 0, bounces)
 		local total, size = 0, 0
 		for _, timing in timings do
 			total += timing
@@ -145,7 +158,7 @@ function PaddleTest.new(kit: any): { open: () -> (), close: () -> () }
 		local count = math.max(#timings, 1)
 		panel.Text = table.concat({
 			`<b><font size="22">{bounces} bounces</font></b>`,
-			`{reason}  Best: {best}`,
+			`{reason}  Best on {WORLDS[world].name}: {best[world]}`,
 			"",
 			`<b>Last lifts:</b> {list(speeds, "%.2f")}`,
 			`<b>Timing:</b> {list(timings, "%+.0f")}`,
@@ -153,6 +166,7 @@ function PaddleTest.new(kit: any): { open: () -> (), close: () -> () }
 			`<b>Bounces with a lift:</b> {#timings} of {bounces}`,
 			"",
 			"Minus is early, plus is late.",
+			"Tap the world below to change it.",
 		}, "\n")
 		ui.setMode("paddleOver")
 	end
@@ -172,14 +186,37 @@ function PaddleTest.new(kit: any): { open: () -> (), close: () -> () }
 		end
 	end
 
+	-- Seconds until the ball is back at paddle height
+	local function secondsToLand(): number
+		local height = math.max(position.Y - PADDLE_TOP - radius, 0)
+		return (velocity.Y + math.sqrt(velocity.Y ^ 2 + 2 * GRAVITY * height)) / GRAVITY / WORLDS[world].pace
+	end
+
+	-- Notes how well the lift for a bounce was timed. now: how far to look for it
+	local function report(current: Hit, now: number)
+		current.reported = true
+		local from = current.at - math.min(WATCH_SECONDS, current.before)
+		local speed, at = lift.fastest(from, now)
+		-- Fastest right at the start means it's the end of the last bounce's lift
+		if speed < SLOWEST_LIFT or at - from < 0.03 then
+			table.insert(speeds, 0)
+			lastTiming = "No lift"
+			return
+		end
+		local late = (at - current.at) * 1000
+		table.insert(speeds, speed)
+		table.insert(timings, late)
+		lastTiming = if math.abs(late) <= 60 then "Perfect!" elseif late < 0 then "A bit early" else "A bit late"
+	end
+
 	-- A lift just after the bounce still counts, by speeding the ball up in the air
 	local function lateLift(now: number)
 		local current = hit
 		if not current then
 			return
 		end
-		if now - current.at <= FORGIVENESS then
-			local speed = lift.fastest(current.at - FORGIVENESS, now)
+		if now - current.at <= math.min(FORGIVENESS, current.after) then
+			local speed = lift.fastest(current.at - math.min(FORGIVENESS, current.before), now)
 			local extra = boost(speed) - boost(current.used)
 			if extra > 0 then
 				velocity += current.normal * extra
@@ -187,39 +224,26 @@ function PaddleTest.new(kit: any): { open: () -> (), close: () -> () }
 				limitHeight()
 			end
 		end
-		if not current.reported and now - current.at >= WATCH_SECONDS then
-			current.reported = true
-			local speed, at = lift.fastest(current.at - WATCH_SECONDS, now)
-			if speed < SLOWEST_LIFT then
-				table.insert(speeds, 0)
-				lastTiming = "No lift"
-				return
-			end
-			local late = (at - current.at) * 1000
-			table.insert(speeds, speed)
-			table.insert(timings, late)
-			lastTiming = if math.abs(late) <= 60
-				then "Perfect!"
-				elseif late < 0 then "A bit early"
-				else "A bit late"
+		if not current.reported and now - current.at >= math.min(WATCH_SECONDS, current.after) then
+			report(current, now)
 		end
 	end
 
 	local function bounce(normal: Vector3, now: number)
-		local speed = lift.fastest(now - FORGIVENESS, now)
+		local previous = hit
+		-- With quick bounces, a lift belongs to whichever bounce it was nearer
+		local before = if previous then now - previous.at - previous.after else math.huge
+		if previous and not previous.reported then
+			report(previous, previous.at + previous.after)
+		end
+		local speed = lift.fastest(now - math.min(FORGIVENESS, before), now)
 		local into = -velocity:Dot(normal)
 		velocity += normal * ((1 + BOUNCINESS) * into + boost(speed))
 		limitHeight()
-		hit = { at = now, used = speed, normal = normal, reported = false }
+		hit = { at = now, used = speed, normal = normal, reported = false, judged = false, before = before, after = secondsToLand() / 2 }
 		bounces += 1
 		effects.ballDrops()
 		effects.buzz()
-	end
-
-	-- Seconds until the ball is back at paddle height
-	local function secondsToLand(): number
-		local height = math.max(position.Y - PADDLE_TOP - radius, 0)
-		return (velocity.Y + math.sqrt(velocity.Y ^ 2 + 2 * GRAVITY * height)) / GRAVITY
 	end
 
 	RunService.PreSimulation:Connect(function(deltaTime: number)
@@ -232,9 +256,10 @@ function PaddleTest.new(kit: any): { open: () -> (), close: () -> () }
 		local normal = (Vector3.yAxis + lean).Unit
 		lateLift(now)
 
-		velocity -= Vector3.new(0, GRAVITY * deltaTime, 0)
-		velocity -= velocity * FLAT * math.min(SIDE_DRAG * deltaTime, 1)
-		position += velocity * deltaTime
+		local step = deltaTime * WORLDS[world].pace
+		velocity -= Vector3.new(0, GRAVITY * step, 0)
+		velocity -= velocity * FLAT * math.min(SIDE_DRAG * step, 1)
+		position += velocity * step
 
 		local gap = (position - center):Dot(normal) - radius
 		if not missed and gap <= 0 then
@@ -264,13 +289,14 @@ function PaddleTest.new(kit: any): { open: () -> (), close: () -> () }
 
 		label.Text = if bounces == 0
 			then "Little lift as the ball lands!\nKeep both hands on the phone"
-			else `{bounces}\n{lastTiming}`
+			else `{WORLDS[world].name}: {bounces}\n{lastTiming}`
 
 		if missed and position.Y < radius then
 			finish("It got away!")
-		elseif hit and now - hit.at > FORGIVENESS and not missed then
+		elseif hit and not hit.judged and now - hit.at > math.min(FORGIVENESS, hit.after) and not missed then
+			hit.judged = true -- too late for a lift to save this bounce, so see how high it will go
 			local height = position.Y - PADDLE_TOP - radius + math.max(velocity.Y, 0) ^ 2 / (2 * GRAVITY)
-			if height < DEAD_HEIGHT and velocity.Y > 0 then
+			if height < DEAD_HEIGHT then
 				finish("It ran out of bounce.")
 			end
 		end
@@ -302,7 +328,16 @@ function PaddleTest.new(kit: any): { open: () -> (), close: () -> () }
 		tilt.levelNow(true)
 	end
 	ui.onlyIn(ui.newBar("PaddleBar", { { "Menu", leave }, { "Restart", start }, { "Level", level } }), "paddlePlay")
-	ui.onlyIn(ui.newBar("PaddleOverBar", { { "Menu", leave }, { "Again", start } }), "paddleOver")
+	local worldButton: TextButton
+	local function nextWorld()
+		world = world % #WORLDS + 1
+		worldButton.Text = WORLDS[world].name
+	end
+	local overBar, overButtons =
+		ui.newBar("PaddleOverBar", { { "Menu", leave }, { "World", nextWorld }, { "Again", start } })
+	worldButton = overButtons[2]
+	worldButton.Text = WORLDS[world].name
+	ui.onlyIn(overBar, "paddleOver")
 
 	return {
 		close = close,
