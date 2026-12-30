@@ -12,7 +12,7 @@ the thing it's checking belongs in the game, not in the shared script.
 
 | Place in Studio | On disk | What it is |
 |---|---|---|
-| `ReplicatedStorage/Shared/Arcade` | `src/Shared/Arcade` | Shared: `TiltMath`, `LiftDetector`, `SkinCatalog`, `GameCatalog` |
+| `ReplicatedStorage/Shared/Arcade` | `src/Shared/Arcade` | Shared: `TiltMath`, `LiftDetector`, `SpeedMeter`, `SkinCatalog`, `GameCatalog` |
 | `ReplicatedStorage/Shared/Games/<Id>` | `src/Shared/Games/<Id>` | One game's scripts: `Info`, `Client`, and any others |
 | `ServerScriptService/Server` | `src/Server` | Shared, on the server: `ArcadeServer`, `PlayerData`, `Leaderboards` |
 | `ServerScriptService/Server/Games/<Id>` | `src/Server/Games` | That game's referee |
@@ -69,7 +69,7 @@ The maze is the worked example. Copy its shape.
 the Top 10 button, camera and `Workspace.Arena` tray still assume one game. The second game has to add
 the home screen, and a way to stop a game when the player leaves it.
 
-**Experiments:** `TossTest` and `JumpCourse`. Remove them once there is a real jumping game.
+**Experiments:** `TossTest`, `JumpCourse` and `PaddleTest`. Remove each once a real game replaces it.
 
 ## Rules for saved progress
 
@@ -98,6 +98,9 @@ the home screen, and a way to stop a game when the player leaves it.
 - **Lift and toss games:** ask for a short, quick lift with both hands on the phone. Never ask for a throw,
   and never reward a harder movement beyond a gentle limit. On the first Android phone, comfortable lifts were 0.36 to 0.58 m/s and tilting never
   set one off, so `LiftDetector` counts anything from 0.28. The iPhone hasn't been tried yet.
+- **A lift or a speed?** For "the player lifted", such as a jump, use `LiftInput.listen`. For "how fast was
+  the phone moving when the ball landed", use `LiftInput.fastest(from, to)`, and look a little either side
+  of the moment (the paddle allows 0.15 s) so near misses still count. Its forgiveness is a first guess.
 - Use `LiftInput` for lifts. It works out each phone's units, and swaps up and down after two wrong-way pushes.
 - Roblox's newer motion controls can't be published yet (December 2026). When they can, only
   `TiltInput` should need to change.

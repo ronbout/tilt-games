@@ -17,6 +17,7 @@ local ArcadeUI = require(script:WaitForChild("ArcadeUI")) :: any
 local Effects = require(script:WaitForChild("Effects")) :: any
 local JumpCourse = require(script:WaitForChild("JumpCourse")) :: any -- prototype
 local LiftInput = require(script:WaitForChild("LiftInput")) :: any
+local PaddleTest = require(script:WaitForChild("PaddleTest")) :: any -- prototype
 local PhoneSetup = require(script:WaitForChild("PhoneSetup")) :: any
 local RollingBall = require(script:WaitForChild("RollingBall")) :: any
 local TiltInput = require(script:WaitForChild("TiltInput")) :: any
@@ -130,7 +131,7 @@ end
 local entry = GameCatalog.games[1]
 local running = require(entry.folder:WaitForChild("Client")).start(newKit(entry)) :: any
 
--- Prototypes, until there is a real jumping game
+-- Prototypes, until there are real games that use them
 local labKit = {
 	ui = ArcadeUI,
 	effects = Effects,
@@ -150,11 +151,17 @@ local labKit = {
 	back = running.openMenu,
 }
 local jumpCourse = JumpCourse.new(labKit)
+local paddleTest = PaddleTest.new(labKit)
 local labRow = ArcadeUI.newMenuRow("Lab", 99, 44)
 ArcadeUI.newColumns(labRow)
-for index, lab in { { "Jump Course", jumpCourse.open }, { "Lift Test", TossTest.new(labKit).open } } do
+local labs = {
+	{ "Paddle test", paddleTest.open },
+	{ "Jump test", jumpCourse.open },
+	{ "Lift test", TossTest.new(labKit).open },
+}
+for index, lab in labs do
 	local button
-	button = ArcadeUI.newButton(lab[1], `{lab[1]} (test)`, labRow, function()
+	button = ArcadeUI.newButton(lab[1], lab[1], labRow, function()
 		if LiftInput.available() then
 			lab[2]()
 		else
@@ -167,6 +174,7 @@ end
 
 ArcadeUI.onBack = function()
 	jumpCourse.close()
+	paddleTest.close()
 	running.openMenu()
 end
 ArcadeUI.onCalibrate = function()

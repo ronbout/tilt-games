@@ -17,6 +17,7 @@ export type Push = { up: boolean, speed: number, peak: number, seconds: number }
 export type Detector = {
 	includesGravity: boolean,
 	direction: number, -- 1 or -1; may be corrected by the caller after watching some real lifts
+	push: number, -- the latest reading: how hard the phone is being pushed up, in g
 	feed: (time: number, acceleration: Vector3, gravity: Vector3) -> Push?,
 }
 
@@ -51,6 +52,7 @@ function LiftDetector.new(rest: Vector3, gravity: Vector3): Detector
 
 	local detector = {} :: Detector
 	detector.includesGravity = includesGravity
+	detector.push = 0
 	-- A sensor that feels gravity reads more of the same when pushed up
 	detector.direction = if includesGravity and baseline < 0 then -1 else 1
 
@@ -67,10 +69,12 @@ function LiftDetector.new(rest: Vector3, gravity: Vector3): Detector
 		if step > MAX_GAP then
 			state = "settling"
 			quietSince = time
+			detector.push = 0
 			return nil
 		end
 		local vertical = acceleration:Dot(-gravityNow.Unit)
 		local push = (vertical - baseline) / unit * detector.direction
+		detector.push = push
 
 		if state == "settling" then
 			if math.abs(push) > START then
