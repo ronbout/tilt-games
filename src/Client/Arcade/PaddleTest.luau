@@ -26,11 +26,11 @@ local CAMERA_LEAN = 30 -- degrees from straight down, so the height of the ball 
 -- pace squared. These match the real worlds if the 3 stud ball is a 40 mm table tennis ball (Earth is
 -- 735 studs/s^2). At pace 1, as first tried, gravity was half the Moon's and felt like slow motion.
 local WORLDS = {
-	{ name = "Moon", pace = 1.42 },
-	{ name = "Mars", pace = 2.15 },
-	{ name = "Earth", pace = 3.5 },
+	{ name = "Moonwalk", level = "Beginner", about = "Slow, floaty bounces", pace = 1.42 },
+	{ name = "Mission to Mars", level = "Normal", about = "A quicker beat. Start here!", pace = 2.15 },
+	{ name = "Down to Earth", level = "Master", about = "Real gravity, real reflexes", pace = 3.5 },
 }
-local FIRST_WORLD = 2
+local FIRST_WORLD = 2 -- the one outlined until the player picks another
 
 local PADDLE_COLOR = Color3.fromRGB(150, 24, 36)
 local HIT_COLOR = Color3.fromRGB(255, 214, 90)
@@ -158,7 +158,7 @@ function PaddleTest.new(kit: any): { open: () -> (), close: () -> () }
 		local count = math.max(#timings, 1)
 		panel.Text = table.concat({
 			`<b><font size="22">{bounces} bounces</font></b>`,
-			`{reason}  Best on {WORLDS[world].name}: {best[world]}`,
+			`{reason}\n{WORLDS[world].name} best: {best[world]}`,
 			"",
 			`<b>Last lifts:</b> {list(speeds, "%.2f")}`,
 			`<b>Timing:</b> {list(timings, "%+.0f")}`,
@@ -166,7 +166,6 @@ function PaddleTest.new(kit: any): { open: () -> (), close: () -> () }
 			`<b>Bounces with a lift:</b> {#timings} of {bounces}`,
 			"",
 			"Minus is early, plus is late.",
-			"Tap the world below to change it.",
 		}, "\n")
 		ui.setMode("paddleOver")
 	end
@@ -328,22 +327,62 @@ function PaddleTest.new(kit: any): { open: () -> (), close: () -> () }
 		tilt.levelNow(true)
 	end
 	ui.onlyIn(ui.newBar("PaddleBar", { { "Menu", leave }, { "Restart", start }, { "Level", level } }), "paddlePlay")
-	local worldButton: TextButton
-	local function nextWorld()
-		world = world % #WORLDS + 1
-		worldButton.Text = WORLDS[world].name
+
+	-- The level picker: one card for each world
+	local cards = Instance.new("Frame")
+	cards.Name = "PaddleWorlds"
+	cards.AnchorPoint = Vector2.new(0.5, 0.5)
+	cards.Position = UDim2.new(0.5, 0, 0.5, -30)
+	cards.Size = UDim2.new(1, -32, 0, 366)
+	cards.BackgroundColor3 = ui.colors.background
+	cards.BackgroundTransparency = 0.08
+	cards.Parent = ui.gui
+	ui.round(cards, 14)
+	local widest = Instance.new("UISizeConstraint")
+	widest.MaxSize = Vector2.new(480, math.huge)
+	widest.Parent = cards
+	ui.onlyIn(cards, "paddleWorlds")
+	local title = ui.newLabel("Title", "Pick your gravity", 24, Enum.Font.GothamBold, cards)
+	title.Position = UDim2.fromOffset(12, 14)
+	title.Size = UDim2.new(1, -24, 0, 30)
+
+	local worldCards: { { button: TextButton, outline: UIStroke } } = {}
+	for index in WORLDS do
+		local button = ui.newButton("World" .. index, "", cards, function()
+			world = index
+			start()
+		end)
+		button.Position = UDim2.fromOffset(14, 58 + (index - 1) * 100)
+		button.Size = UDim2.new(1, -28, 0, 90)
+		button.RichText = true
+		local outline = Instance.new("UIStroke")
+		outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		outline.Color = ui.colors.gold
+		outline.Thickness = 3
+		outline.Parent = button
+		worldCards[index] = { button = button, outline = outline }
 	end
-	local overBar, overButtons =
-		ui.newBar("PaddleOverBar", { { "Menu", leave }, { "World", nextWorld }, { "Again", start } })
-	worldButton = overButtons[2]
-	worldButton.Text = WORLDS[world].name
+
+	local function showWorlds()
+		for index, card in worldCards do
+			local entry = WORLDS[index]
+			local record = if best[index] then `   Best: {best[index]}` else ""
+			card.button.Text = `<font size="20">{entry.name}</font>\n{entry.level}{record}\n`
+				.. `<font size="14" face="GothamMedium">{entry.about}</font>`
+			card.outline.Enabled = index == world
+		end
+		ui.setMode("paddleWorlds")
+	end
+	ui.onlyIn(ui.newBar("PaddleWorldsBar", { { "Menu", leave } }), "paddleWorlds")
+
+	local overBar = ui.newBar("PaddleOverBar", { { "Menu", leave }, { "Worlds", showWorlds }, { "Again", start } })
 	ui.onlyIn(overBar, "paddleOver")
 
 	return {
 		close = close,
 		open = function()
 			kit.hideBalls()
-			phone.prepare(start)
+			phone.prepare(showWorlds)
 		end,
 	}
 end
