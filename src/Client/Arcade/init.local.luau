@@ -18,6 +18,7 @@ local Effects = require(script:WaitForChild("Effects")) :: any
 local PhoneSetup = require(script:WaitForChild("PhoneSetup")) :: any
 local RollingBall = require(script:WaitForChild("RollingBall")) :: any
 local TiltInput = require(script:WaitForChild("TiltInput")) :: any
+local TossTest = require(script:WaitForChild("TossTest")) :: any -- prototype
 
 local getProfile = remotes:WaitForChild("GetProfile") :: RemoteFunction
 local getLeaderboard = remotes:WaitForChild("GetLeaderboard") :: RemoteFunction
@@ -127,6 +128,22 @@ end
 local entry = GameCatalog.games[1]
 local running = require(entry.folder:WaitForChild("Client")).start(newKit(entry)) :: any
 ArcadeUI.onBack = running.openMenu
+TossTest.new({
+	ui = ArcadeUI,
+	effects = Effects,
+	tilt = TiltInput,
+	newBall = function(position: Vector3): any
+		local ball = RollingBall.new(skin, position)
+		table.insert(balls, ball)
+		return ball
+	end,
+	hideBalls = function()
+		for _, ball in balls do
+			ball.hide()
+		end
+	end,
+	back = running.openMenu,
+})
 ArcadeUI.onCalibrate = function()
 	PhoneSetup.calibrate(running.openMenu)
 end

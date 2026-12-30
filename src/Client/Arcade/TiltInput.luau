@@ -103,6 +103,11 @@ function TiltInput.hasMotion(): boolean
 	return hasMotion()
 end
 
+-- The raw gravity reading, in the phone's own axes
+function TiltInput.gravity(): Vector3
+	return readGravity()
+end
+
 -- Set whenever keys or a thumbstick steer. Reset it before anything that should be tilt only.
 TiltInput.keysUsed = false
 
