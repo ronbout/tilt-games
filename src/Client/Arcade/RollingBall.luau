@@ -65,9 +65,12 @@ function RollingBall.new(skin: any, position: Vector3): any
 		part.Anchored = true
 	end
 
+	-- A hidden ball mustn't be solid: every game keeps its own ball in the same tray, so it would
+	-- block the next game's ball without being seen
 	function ball.hide()
 		ball.cancel()
 		part.Transparency = 1
+		part.CanCollide = false
 	end
 
 	-- Like task.delay, but dropped if the ball is cancelled first
@@ -99,6 +102,7 @@ function RollingBall.new(skin: any, position: Vector3): any
 		part.Size = Vector3.one * 0.3
 		part.CFrame = CFrame.new(pad.X, 0, pad.Z)
 		part.Transparency = 0
+		part.CanCollide = true
 		Effects.ballAppears(pad)
 		animate(TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 			Size = Vector3.one * DIAMETER,

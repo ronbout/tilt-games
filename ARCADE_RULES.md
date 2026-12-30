@@ -105,6 +105,12 @@ the home screen, and a way to stop a game when the player leaves it.
 - Roblox's newer motion controls can't be published yet (December 2026). When they can, only
   `TiltInput` should need to change.
 
+## Rules for sharing the tray
+
+- **Hidden isn't gone.** Every game's ball stays in the same tray, so anything hidden must also stop being
+  solid. In v29 an invisible paddle ball blocked the maze ball. Use `ball.hide()` and `ball.popUp()`, which
+  handle this, and destroy a game's own parts when the player leaves.
+
 ## Look and feel
 
 - Purple, yellow and chunky, like the artwork. Take colors from `kit.ui.colors`.
@@ -117,6 +123,7 @@ the home screen, and a way to stop a game when the player leaves it.
 - [ ] First-time setup on a simulated device the game hasn't seen
 - [ ] Every level can be finished using tilt alone
 - [ ] Losing, restarting and going back to the menu, including halfway through
+- [ ] Play every other game and experiment first, then this one, without restarting: nothing is left in the way
 - [ ] Leave and come back: progress, skin and phone directions are still there
 - [ ] An existing player's old progress still loads
 - [ ] The server refuses skipped, repeated and impossibly fast results
