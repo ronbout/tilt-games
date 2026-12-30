@@ -10,6 +10,10 @@ local POP_LEAD_IN = 0.11 -- the recording starts with this much silence
 local LOSE_SOUND = "rbxassetid://100291570059220"
 local LOSE_LEAD_IN = 0.08
 local WIN_SOUND = "rbxassetid://96659579913194"
+-- A real ping pong ball on a wooden paddle, from Roblox's Pro Sound Effects library
+local KNOCK_SOUND = "rbxassetid://9117374026"
+local CHIME_SOUND = "rbxassetid://112438902160302" -- one vibraphone note
+local CHIME_STEPS = { 0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24 } -- semitones; any of these sound good together
 
 local CONFETTI = {
 	Color3.fromRGB(255, 205, 70),
@@ -42,6 +46,8 @@ local pop = newPlayer("Pop", POP_SOUND, 1, 1)
 local plunk = newPlayer("Plunk", POP_SOUND, 1, 0.55) -- the same pop, much deeper
 local lose = newPlayer("Lose", LOSE_SOUND, 1.8, 1) -- a quiet recording, so boosted
 local win = newPlayer("Win", WIN_SOUND, 0.8, 1)
+local knock = newPlayer("Knock", KNOCK_SOUND, 3, 1)
+local chime = newPlayer("Chime", CHIME_SOUND, 0.35, 1)
 
 local function play(player: AudioPlayer, from: number)
 	player.TimePosition = from
@@ -122,6 +128,19 @@ end
 
 function Effects.ballDrops()
 	play(plunk, POP_LEAD_IN)
+end
+
+-- The hard knock of a ball on a paddle. strength: 0 to 1; harder is louder and a touch sharper
+function Effects.knock(strength: number)
+	knock.Volume = 1 + 2 * strength
+	knock.PlaybackSpeed = 0.94 + 0.12 * strength
+	play(knock, 0)
+end
+
+-- A bell note for doing well. step: 1 for the first in a row; the note climbs with it
+function Effects.chime(step: number)
+	chime.PlaybackSpeed = 2 ^ (CHIME_STEPS[math.clamp(step, 1, #CHIME_STEPS)] / 12)
+	play(chime, 0)
 end
 
 function Effects.celebrate(position: Vector3)

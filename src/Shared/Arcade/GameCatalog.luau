@@ -1,6 +1,6 @@
 --!strict
 -- Finds every game in ReplicatedStorage.Shared.Games. Nothing shared ever names a game.
--- Each game folder has an Info module: { name, order, maxStars, starsOf(save) }.
+-- Each game folder has an Info module: { name, tagline, hint, accent, order, maxStars, starsOf(save) }.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -10,6 +10,9 @@ local assets = ReplicatedStorage:WaitForChild("Assets")
 export type Game = {
 	id: string, -- the folder's name; also the key its progress is saved under, so never rename it
 	name: string,
+	tagline: string, -- on its home screen card
+	hint: string, -- at the top of its menu
+	accent: Color3,
 	order: number,
 	maxStars: number,
 	starsOf: (save: any) -> number,
@@ -27,6 +30,9 @@ for _, folder in folders:GetChildren() do
 	table.insert(GameCatalog.games, {
 		id = folder.Name,
 		name = info.name,
+		tagline = info.tagline,
+		hint = info.hint,
+		accent = info.accent,
 		order = info.order,
 		maxStars = info.maxStars,
 		starsOf = info.starsOf,

@@ -39,14 +39,17 @@ the thing it's checking belongs in the game, not in the shared script.
 - Switching git branches changes the open place straight away. Commit first, and never publish from a
   half-finished branch.
 
-The maze is the worked example. Copy its shape.
+The maze and the paddle game are the worked examples. Copy their shape. The paddle game also keeps every
+number you might tune in one file, `PaddleSettings`. Do the same in new games.
 
 ## Adding a game
 
 1. **Pick an id** and never change it. It is the folder name and the key progress is saved under.
-2. **`Shared/Games/<Id>/Info`** returns `name`, `order`, `maxStars` and `starsOf(save)`.
+2. **`Shared/Games/<Id>/Info`** returns `name`, `tagline`, `hint`, `accent`, `order`, `maxStars` and
+   `starsOf(save)`.
    `starsOf` must cope with an empty save. Stars from every game add up to unlock skins.
-3. **`Shared/Games/<Id>/Client`** has `start(kit)` and returns `{ openMenu }`. Use only what is in the kit:
+3. **`Shared/Games/<Id>/Client`** has `start(kit)` and returns `{ openMenu, close }`. `close` must stop the round
+   and put everything away: the player is going to another game. Use only what is in the kit:
 
    | Kit | For |
    |---|---|
@@ -55,9 +58,14 @@ The maze is the worked example. Copy its shape.
    | `kit.phone.awaitFlat(fn)` / `.cancel()` | Wait for a flat phone / stop waiting. Call `cancel` in `openMenu` |
    | `kit.tilt.read()` / `.hasMotion()` / `.keysUsed` | Steering, sensor present, keyboard used |
    | `kit.newBall(position)` | The ball in the player's skin: `popUp`, `dropInto`, `push`, `getMood`... |
-   | `kit.effects` | Sounds, confetti, `buzz()` |
+   | `kit.lift.available()` / `.listen` / `.fastest` | Lifts, and how fast the phone is moving up |
+   | `kit.effects` | Sounds (`knock`, `chime`...), confetti, `buzz()` |
+   | `kit.showTray(shown)` | Hide the shared tray if the game doesn't use it. Always put it back |
    | `kit.ui` | `newMenuRow`, `newBar`, `newLabel`, `newButton`, `onlyIn`, `setMode`, `showMessage` |
-   | `kit.showMenu()`, `kit.setBoard(board)` | Show the menu, describe the Top 10 |
+   | `kit.showMenu()` | Show this game's menu page. `newMenuRow` rows go on that page only |
+   | `kit.setBoards(boards, first)` | Describe the Top 10, or several with tabs |
+   | `kit.setHelp(lines)`, `kit.showHelp(fn)` | What "How to play" says, and showing it the first time |
+   | `kit.ui.addMessageMode(mode)` | Needed for a game's own results screen, so other games' buttons stay hidden |
    | `kit.newlyUnlockedSkin(starsBefore)` | The skin just earned, if any |
    | `kit.send(...)`, `kit.request(...)` | Talk to this game's referee |
 
@@ -65,11 +73,9 @@ The maze is the worked example. Copy its shape.
    `onRequest` and `boards` (`{}` if there are none).
 5. Run the checklist at the bottom.
 
-**Not built yet:** a home screen for choosing a game. The arcade opens the first game directly, and
-the Top 10 button, camera and `Workspace.Arena` tray still assume one game. The second game has to add
-the home screen, and a way to stop a game when the player leaves it.
+The home screen makes a card for every game by itself.
 
-**Experiments:** `TossTest`, `JumpCourse` and `PaddleTest`. Remove each once a real game replaces it.
+**Experiments:** `TossTest` and `JumpCourse`. Remove each once a real game replaces it.
 
 ## Rules for saved progress
 
@@ -110,6 +116,11 @@ the home screen, and a way to stop a game when the player leaves it.
 - **Hidden isn't gone.** Every game's ball stays in the same tray, so anything hidden must also stop being
   solid. In v29 an invisible paddle ball blocked the maze ball. Use `ball.hide()` and `ball.popUp()`, which
   handle this, and destroy a game's own parts when the player leaves.
+
+## Rules for being understood
+
+- Every game has a "How to play" page, in short plain sentences. It opens by itself before a player's first round.
+- Say what counts for the Top 10, and what doesn't, wherever the Top 10 is shown.
 
 ## Look and feel
 

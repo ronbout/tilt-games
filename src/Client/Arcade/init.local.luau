@@ -1,6 +1,6 @@
 --!strict
 -- Starts the arcade on the player's device and hands the game a kit of shared parts.
--- A game's Client module is start(kit) -> { openMenu }. It may use anything in the kit and nothing else shared.
+-- A game's Client module is start(kit) -> { openMenu, close }. It may use anything in the kit and nothing else shared.
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,7 +17,6 @@ local ArcadeUI = require(script:WaitForChild("ArcadeUI")) :: any
 local Effects = require(script:WaitForChild("Effects")) :: any
 local JumpCourse = require(script:WaitForChild("JumpCourse")) :: any -- prototype
 local LiftInput = require(script:WaitForChild("LiftInput")) :: any
-local PaddleTest = require(script:WaitForChild("PaddleTest")) :: any -- prototype
 local PhoneSetup = require(script:WaitForChild("PhoneSetup")) :: any
 local RollingBall = require(script:WaitForChild("RollingBall")) :: any
 local TiltInput = require(script:WaitForChild("TiltInput")) :: any
@@ -49,17 +48,43 @@ local function stars(): number
 	return GameCatalog.totalStars(profile.saves)
 end
 
+-- What each game has told the arcade about itself, by game id
+type About = { boards: { any }, firstBoard: () -> number, help: { string } }
+local abouts: { [string]: About } = {}
+
+-- The tray that rolling games share. Games that don't use it move it out of sight.
+local arena = workspace:WaitForChild("Arena") :: Model
+local arenaHome = arena:GetPivot()
+arena.WorldPivot = arenaHome -- pinned, or adding parts to the tray would shift it
+local function showTray(shown: boolean)
+	arena:PivotTo(if shown then arenaHome else arenaHome - Vector3.new(0, 5000, 0))
+end
+
 -- Builds the kit for one game. Everything in it is already tied to that game's id.
 local function newKit(entry: any): any
 	profile.saves[entry.id] = profile.saves[entry.id] or {}
+	local about: About = { boards = {}, firstBoard = function()
+		return 1
+	end, help = {} }
+	abouts[entry.id] = about
+
+	-- The shared UI, except that menu rows go on this game's page
+	local ui = setmetatable({
+		newMenuRow = function(name: string, order: number, height: number): Frame
+			return ArcadeUI.newMenuRow(name, order, height, entry.id)
+		end,
+	}, { __index = ArcadeUI })
+
 	local kit = {
 		assets = entry.assets, -- the game's folder in ReplicatedStorage.Assets, if it has one
 		save = profile.saves[entry.id], -- this player's progress; the server keeps the real copy
-		ui = ArcadeUI,
+		ui = ui,
 		effects = Effects,
 		tilt = TiltInput,
+		lift = LiftInput,
 		phone = PhoneSetup,
 		stars = stars,
+		showTray = showTray, -- hide it while playing if the game doesn't use it, and always put it back
 	}
 
 	function kit.newBall(position: Vector3): any
@@ -71,6 +96,7 @@ local function newKit(entry: any): any
 	-- Shows the game's menu page with the star count up to date
 	function kit.showMenu()
 		ArcadeUI.setStars(stars(), GameCatalog.maxStars, profile.canSave)
+		ArcadeUI.setPage(entry.id, entry.hint)
 		ArcadeUI.setMode("menu")
 	end
 
@@ -93,21 +119,66 @@ local function newKit(entry: any): any
 		return if sent then reply else nil
 	end
 
-	-- What the Top 10 button shows.
-	-- board: { id, title, detail, empty, format(score) -> string, footer() -> string }
-	function kit.setBoard(board: any)
-		ArcadeUI.onShowBoard = function()
-			ArcadeUI.showBoard(board, nil, true)
-			local received, rows = pcall(function()
-				return getLeaderboard:InvokeServer(entry.id, board.id)
-			end)
-			if ArcadeUI.isShowing("board") then
-				ArcadeUI.showBoard(board, if received then rows else nil, false)
-			end
-		end
+	-- What the Top 10 button shows. With several boards, each needs a short `tab` name.
+	-- boards: { { id, tab, title, detail, empty, format(score) -> string, footer() -> string } }
+	-- first: returns the number of the board to open on
+	function kit.setBoards(boards: { any }, first: (() -> number)?)
+		about.boards = boards
+		about.firstBoard = first or about.firstBoard
+	end
+
+	-- What the "How to play" button shows. lines: rich text
+	function kit.setHelp(lines: { string })
+		about.help = lines
+	end
+	-- Shows it now, then carries on. For a player's first time.
+	function kit.showHelp(onClose: () -> ())
+		ArcadeUI.showHelp(entry.name, about.help, onClose)
 	end
 
 	return kit
+end
+
+local clients: { [string]: any } = {}
+local current: any = nil -- the open game's catalog entry, or nil on the home screen
+
+local boardShown: any = nil
+local function showBoard(index: number)
+	local entry = current
+	if not entry then
+		return
+	end
+	local boards = abouts[entry.id].boards
+	local board = boards[index]
+	local tabs = {}
+	for number, other in boards do
+		tabs[number] = {
+			text = other.tab,
+			selected = number == index,
+			onPicked = function()
+				showBoard(number)
+			end,
+		}
+	end
+	ArcadeUI.setBoardTabs(tabs)
+	ArcadeUI.showBoard(board, nil, true)
+	boardShown = board
+	local received, rows = pcall(function()
+		return getLeaderboard:InvokeServer(entry.id, board.id)
+	end)
+	if boardShown == board and ArcadeUI.isShowing("board") then
+		ArcadeUI.showBoard(board, if received then rows else nil, false)
+	end
+end
+ArcadeUI.onShowBoard = function()
+	if current then
+		showBoard(abouts[current.id].firstBoard())
+	end
+end
+ArcadeUI.onShowHelp = function()
+	if current then
+		ArcadeUI.showHelp(current.name, abouts[current.id].help)
+	end
 end
 
 ArcadeUI.onShowSkins = function()
@@ -127,11 +198,8 @@ ArcadeUI.onPickSkin = function(id: string)
 	ArcadeUI.showSkins(stars(), GameCatalog.maxStars, skin.id)
 end
 
--- With one game there is nothing to choose, so open it. A second game needs a home screen here.
-local entry = GameCatalog.games[1]
-local running = require(entry.folder:WaitForChild("Client")).start(newKit(entry)) :: any
-
--- Prototypes, until there are real games that use them
+-- Prototypes, until there are real games that use them. They play in the maze's tray.
+local openHome: () -> ()
 local labKit = {
 	ui = ArcadeUI,
 	effects = Effects,
@@ -148,16 +216,51 @@ local labKit = {
 			ball.hide()
 		end
 	end,
-	back = running.openMenu,
+	back = function()
+		openHome()
+	end,
 }
 local jumpCourse = JumpCourse.new(labKit)
-local paddleTest = PaddleTest.new(labKit)
-local labRow = ArcadeUI.newMenuRow("Lab", 99, 44)
+local tossTest = TossTest.new(labKit)
+
+-- The home screen: a card for each game
+local setCardStars: { [string]: (number) -> () } = {}
+for index, entry in GameCatalog.games do
+	clients[entry.id] = require(entry.folder:WaitForChild("Client")).start(newKit(entry)) :: any
+	setCardStars[entry.id] = ArcadeUI.newGameCard(entry, index, function()
+		current = entry
+		clients[entry.id].openMenu()
+	end)
+end
+
+openHome = function()
+	jumpCourse.close()
+	if current then
+		clients[current.id].close()
+		current = nil
+	end
+	for _, entry in GameCatalog.games do
+		setCardStars[entry.id](entry.starsOf(profile.saves[entry.id]))
+	end
+	ArcadeUI.setStars(stars(), GameCatalog.maxStars, profile.canSave)
+	ArcadeUI.setPage("home", "Your phone is the controller. Pick a game!")
+	ArcadeUI.setMode("menu")
+end
+
+-- Back to whichever menu the player came from
+local function openMenu()
+	if current then
+		clients[current.id].openMenu()
+	else
+		openHome()
+	end
+end
+
+local labRow = ArcadeUI.newMenuRow("Lab", 99, 44, "home")
 ArcadeUI.newColumns(labRow)
 local labs = {
-	{ "Paddle test", paddleTest.open },
 	{ "Jump test", jumpCourse.open },
-	{ "Lift test", TossTest.new(labKit).open },
+	{ "Lift test", tossTest.open },
 }
 for index, lab in labs do
 	local button
@@ -172,12 +275,9 @@ for index, lab in labs do
 	button.Size = UDim2.new(0, 60, 1, 0)
 end
 
-ArcadeUI.onBack = function()
-	jumpCourse.close()
-	paddleTest.close()
-	running.openMenu()
-end
+ArcadeUI.onHome = openHome
+ArcadeUI.onBack = openMenu
 ArcadeUI.onCalibrate = function()
-	PhoneSetup.calibrate(running.openMenu)
+	PhoneSetup.calibrate(openMenu)
 end
-running.openMenu()
+openHome()

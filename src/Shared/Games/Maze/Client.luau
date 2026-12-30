@@ -15,7 +15,7 @@ local WORRY_DISTANCE = 1.6 -- studs from a hole's edge at which the ball looks n
 
 local Client = {}
 
-function Client.start(kit: any): { openMenu: () -> () }
+function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 	local tiltInput, effects, ui, save = kit.tilt, kit.effects, kit.ui, kit.save
 	save.best = save.best or {}
 
@@ -32,11 +32,11 @@ function Client.start(kit: any): { openMenu: () -> () }
 	backdrop.Size = Vector3.new(600, 1, 600)
 	backdrop.Position = floor.Position - Vector3.new(0, 8, 0)
 	backdrop.Material = Enum.Material.SmoothPlastic
-	backdrop.Parent = workspace
+	backdrop.Parent = arena -- so it goes wherever the tray goes
 
 	-- The current round, in order: flat (waiting for a level phone), popping (ball appearing), ready, running.
 	-- The clock starts when the ball leaves the start pad and keeps going through falls.
-	local state: "menu" | "flat" | "popping" | "ready" | "running" | "falling" | "won" = "menu"
+	local state: "closed" | "menu" | "flat" | "popping" | "ready" | "running" | "falling" | "won" = "closed"
 	local clockRunning = false
 	local level: any = nil
 	local maze: Instance? = nil
@@ -70,7 +70,7 @@ function Client.start(kit: any): { openMenu: () -> () }
 	local function applyTheme(category: any)
 		backdrop.Color = category.backdrop
 		for _, part in arena:GetChildren() do
-			if part:IsA("BasePart") then
+			if part:IsA("BasePart") and part ~= backdrop then
 				paint(part, if part == floor then category.floor else category.frame)
 			end
 		end
@@ -105,12 +105,18 @@ function Client.start(kit: any): { openMenu: () -> () }
 		end
 	end
 
-	local function openMenu()
-		state = "menu"
+	-- Stops the round and clears the tray
+	local function close()
+		state = "closed"
 		kit.phone.cancel()
-		ball.cancel()
+		ball.hide()
 		clearMaze()
 		inRun = false
+	end
+
+	local function openMenu()
+		close()
+		state = "menu"
 		menuHadMotion = tiltInput.hasMotion()
 		view.updateMenu(save.best, save.bestRun, menuHadMotion)
 		kit.showMenu()
@@ -293,6 +299,9 @@ function Client.start(kit: any): { openMenu: () -> () }
 	end
 
 	RunService.PreSimulation:Connect(function(deltaTime)
+		if state == "closed" then
+			return
+		end
 		local target, status = tiltInput.read()
 		view.setStatus(status)
 		if state == "menu" then
@@ -373,7 +382,20 @@ function Client.start(kit: any): { openMenu: () -> () }
 		end
 	end
 
-	kit.setBoard({
+	kit.setHelp({
+		"<b>Roll to the green hole</b>",
+		"Hold your phone flat with both hands and tilt it to roll the ball. Don't fall in the other holes!",
+		"",
+		"<b>Stars</b>",
+		"The clock starts when the ball leaves its pad. Faster finishes earn more stars, and stars unlock new balls.",
+		"",
+		"<b>Unlocking mazes</b>",
+		"Finish a maze to open the next one.",
+		"",
+		"<b>Meltdown Run and the Top 10</b>",
+		"The Top 10 is only for Meltdown Run: all three Total Meltdown mazes back to back, on one clock. Playing them one at a time doesn't count. Reach Total Meltdown to unlock it.",
+	})
+	kit.setBoards({ {
 		id = "MeltdownRun",
 		title = "Meltdown Run Top 10",
 		detail = "All three Meltdown mazes, back to back. Tilt only.",
@@ -386,10 +408,10 @@ function Client.start(kit: any): { openMenu: () -> () }
 				then string.format("Your best run: %.2f", save.bestRun)
 				else "You haven't finished a run yet"
 		end,
-	})
+	} })
 
 	applyTheme(MazeCatalog.categories[1])
-	return { openMenu = openMenu }
+	return { openMenu = openMenu, close = close }
 end
 
 return Client

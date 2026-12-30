@@ -1,7 +1,8 @@
 --!strict
 -- The arcade's look and shared screens: menu page, skins, top 10, calibration, flat check and messages.
 -- Games add their own menu rows, bars and labels with the builders here, and say with onlyIn() which
--- modes show them. Shared modes: loading, menu, skins, board, calibrate, flat. Games add their own.
+-- modes show them. Shared modes: loading, menu, skins, board, help, calibrate, flat. Games add their own.
+-- The menu has a page for the home screen and one for each game.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,7 +30,9 @@ local function nothing() end
 -- The arcade script and PhoneSetup replace these
 local ArcadeUI = {
 	colors = COLORS,
-	onBack = nothing :: () -> (), -- to the game's menu
+	onBack = nothing :: () -> (), -- to the game's menu, or home if no game is open
+	onHome = nothing :: () -> (),
+	onShowHelp = nothing :: () -> (),
 	onShowSkins = nothing :: () -> (),
 	onPickSkin = nothing :: (string) -> (),
 	onShowBoard = nothing :: () -> (),
@@ -138,7 +141,7 @@ cover.BorderSizePixel = 0
 cover.BackgroundColor3 = COLORS.white -- tinted by the gradient
 cover.ClipsDescendants = true
 cover.Parent = backing
-onlyIn(cover, "loading", "menu", "skins", "board", "calibrate")
+onlyIn(cover, "loading", "menu", "skins", "board", "help", "calibrate")
 
 local coverGradient = Instance.new("UIGradient")
 coverGradient.Rotation = 90
@@ -213,19 +216,27 @@ menuPadding.PaddingTop = UDim.new(0, 8)
 menuPadding.PaddingBottom = UDim.new(0, 16)
 menuPadding.Parent = menu
 
--- Games use orders 1 to 99, which sit between the header and the shared buttons
-function ArcadeUI.newMenuRow(name: string, order: number, height: number): Frame
+local pageRows: { [Frame]: string } = {} -- rows that only one page shows
+local currentPage = ""
+
+-- Pages use orders 1 to 99, which sit between the header and the shared buttons.
+-- page: "home" or a game's id; rows without one are on every page. A game's kit fills this in.
+function ArcadeUI.newMenuRow(name: string, order: number, height: number, page: string?): Frame
 	local row = Instance.new("Frame")
 	row.Name = name
 	row.LayoutOrder = order
 	row.Size = UDim2.new(1, -24, 0, height)
 	row.BackgroundTransparency = 1
+	if page then
+		pageRows[row] = page
+		row.Visible = page == currentPage
+	end
 	row.Parent = menu
 	limitWidth(row)
 	return row
 end
 
-local header = ArcadeUI.newMenuRow("Header", 0, 114)
+local header = ArcadeUI.newMenuRow("Header", -2, 114)
 
 local logo = Instance.new("Frame")
 logo.Name = "Logo"
@@ -293,10 +304,52 @@ local subtitle = newLabel("Subtitle", "", 15, Enum.Font.GothamMedium, header)
 subtitle.Position = UDim2.fromOffset(0, 68)
 subtitle.Size = UDim2.new(1, 0, 0, 22)
 subtitle.TextColor3 = COLORS.gold
-local hint = newLabel("Hint", "Got the nerve? Hold your phone flat to start.", 13, Enum.Font.GothamMedium, header)
+local hint = newLabel("Hint", "", 13, Enum.Font.GothamMedium, header)
 hint.Position = UDim2.fromOffset(0, 92)
 hint.Size = UDim2.new(1, 0, 0, 20)
 hint.TextColor3 = COLORS.muted
+
+-- On a game's page: the way home, and how to play
+local navRow = ArcadeUI.newMenuRow("Nav", -1, 38)
+ArcadeUI.newColumns(navRow)
+local homeButton = newButton("Home", "‹  All games", navRow, function()
+	ArcadeUI.onHome()
+end)
+homeButton.LayoutOrder = 1
+homeButton.Size = UDim2.new(0, 60, 1, 0)
+local helpButton = newButton("Help", "?  How to play", navRow, function()
+	ArcadeUI.onShowHelp()
+end)
+helpButton.LayoutOrder = 2
+helpButton.Size = UDim2.new(0, 60, 1, 0)
+
+-- A big button on the home screen that opens a game. Returns a function that updates its stars.
+function ArcadeUI.newGameCard(entry: any, order: number, onOpen: () -> ()): (stars: number) -> ()
+	local row = ArcadeUI.newMenuRow(entry.id .. "Card", order, 104, "home")
+	local card = newButton("Open", "", row, onOpen)
+	card.Size = UDim2.fromScale(1, 1)
+	card.BackgroundColor3 = entry.accent
+	round(card, 16)
+	local name = newLabel("GameName", entry.name, 30, Enum.Font.LuckiestGuy, card)
+	name.Position = UDim2.fromOffset(18, 14)
+	name.Size = UDim2.new(1, -36, 0, 32)
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	local outline = Instance.new("UIStroke")
+	outline.Color = COLORS.ink
+	outline.Thickness = 2.5
+	outline.Parent = name
+	local tagline = newLabel("Tagline", entry.tagline, 14, Enum.Font.GothamBold, card)
+	tagline.Position = UDim2.fromOffset(18, 48)
+	tagline.Size = UDim2.new(1, -36, 0, 20)
+	tagline.TextXAlignment = Enum.TextXAlignment.Left
+	local tally = newLabel("Stars", "", 15, Enum.Font.GothamBold, card)
+	tally.Position = UDim2.fromOffset(18, 72)
+	tally.Size = UDim2.new(1, -36, 0, 20)
+	tally.TextXAlignment = Enum.TextXAlignment.Left
+	return function(stars: number)
+		tally.Text = `★ {stars} / {entry.maxStars}`
+	end
+end
 
 local extrasRow = ArcadeUI.newMenuRow("Extras", 100, 44)
 ArcadeUI.newColumns(extrasRow)
@@ -310,6 +363,20 @@ local boardButton = newButton("Top10", "Top 10", extrasRow, function()
 end)
 boardButton.LayoutOrder = 2
 boardButton.Size = UDim2.new(0, 60, 1, 0)
+
+-- Turns the menu to a page: "home" or a game's id
+function ArcadeUI.setPage(page: string, hintText: string)
+	if page ~= currentPage then
+		menu.CanvasPosition = Vector2.zero
+	end
+	currentPage = page
+	hint.Text = hintText
+	navRow.Visible = page ~= "home"
+	boardButton.Visible = page ~= "home" -- each game has its own
+	for row, owner in pageRows do
+		row.Visible = owner == page
+	end
+end
 
 local calibrateRow = ArcadeUI.newMenuRow("CalibrateRow", 101, 32)
 local calibrateButton = newButton("Calibrate", "Ball rolling the wrong way? Calibrate", calibrateRow, function()
@@ -370,7 +437,12 @@ round(message, 14)
 limitWidth(message)
 onlyIn(message, "loading", "calibrate", "result")
 
--- Shows rich text in the middle of the screen. Use mode "result" for the end of a round.
+-- Lets a game show messages in a mode of its own, so it can have its own buttons under them
+function ArcadeUI.addMessageMode(name: string)
+	shownIn[message][name] = true
+end
+
+-- Shows rich text in the middle of the screen. The mode must be loading, calibrate, result or one added above.
 function ArcadeUI.showMessage(newMode: string, text: string)
 	message.Text = text
 	ArcadeUI.setMode(newMode)
@@ -552,9 +624,60 @@ function ArcadeUI.showSkins(stars: number, maxStars: number, selected: string)
 	ArcadeUI.setMode("skins")
 end
 
+local helpPanel, helpTitle = newPanel("HelpPanel", "", 470)
+onlyIn(helpPanel, "help")
+local helpScroller = Instance.new("ScrollingFrame") -- in case a small screen can't fit it all
+helpScroller.Name = "Scroller"
+helpScroller.Position = UDim2.fromOffset(18, 52)
+helpScroller.Size = UDim2.new(1, -36, 1, -66)
+helpScroller.BackgroundTransparency = 1
+helpScroller.BorderSizePixel = 0
+helpScroller.CanvasSize = UDim2.new()
+helpScroller.AutomaticCanvasSize = Enum.AutomaticSize.Y
+helpScroller.ScrollingDirection = Enum.ScrollingDirection.Y
+helpScroller.ScrollBarThickness = 4
+helpScroller.Parent = helpPanel
+local helpText = newLabel("Text", "", 15, Enum.Font.GothamMedium, helpScroller)
+helpText.Size = UDim2.new(1, -8, 0, 0)
+helpText.AutomaticSize = Enum.AutomaticSize.Y
+helpText.RichText = true
+helpText.TextXAlignment = Enum.TextXAlignment.Left
+helpText.TextYAlignment = Enum.TextYAlignment.Top
+
+local afterHelp = goBack
+onlyIn(
+	ArcadeUI.newBar("HelpBar", {
+		{
+			"Got it",
+			function()
+				afterHelp()
+			end,
+		},
+	}),
+	"help"
+)
+
+-- Shows how to play. onClose: what "Got it" does, if not going back to the menu
+function ArcadeUI.showHelp(title: string, lines: { string }, onClose: (() -> ())?)
+	helpTitle.Text = title
+	helpText.Text = table.concat(lines, "\n")
+	helpScroller.CanvasPosition = Vector2.zero
+	afterHelp = onClose or goBack
+	ArcadeUI.setMode("help")
+end
+
 local BOARD_ROWS = 10
+local TAB_HEIGHT = 44
 local boardPanel, boardTitle = newPanel("BoardPanel", "", 470)
 onlyIn(boardPanel, "board")
+local boardTabs = Instance.new("Frame")
+boardTabs.Name = "Tabs"
+boardTabs.AnchorPoint = Vector2.new(0, 1)
+boardTabs.Position = UDim2.new(0, 12, 1, -10)
+boardTabs.Size = UDim2.new(1, -24, 0, 36)
+boardTabs.BackgroundTransparency = 1
+boardTabs.Parent = boardPanel
+ArcadeUI.newColumns(boardTabs)
 local boardDetail = newLabel("Detail", "", 13, Enum.Font.GothamMedium, boardPanel)
 boardDetail.Position = UDim2.fromOffset(12, 44)
 boardDetail.Size = UDim2.new(1, -24, 0, 34)
@@ -578,11 +701,31 @@ for index = 1, BOARD_ROWS do
 	}
 end
 local boardFooter = newLabel("Footer", "", 15, Enum.Font.GothamBold, boardPanel)
-boardFooter.Position = UDim2.new(0, 12, 1, -46)
+boardFooter.Position = UDim2.fromOffset(12, 424)
 boardFooter.Size = UDim2.new(1, -24, 0, 30)
 boardFooter.TextColor3 = COLORS.gold
 
--- board: as given to kit.setBoard. rows: nil if the list couldn't be read.
+-- For games with several Top 10s. tabs: { { text, selected, onPicked } }; none if there's only one.
+function ArcadeUI.setBoardTabs(tabs: { any })
+	for _, child in boardTabs:GetChildren() do
+		if child:IsA("TextButton") then
+			child:Destroy()
+		end
+	end
+	boardTabs.Visible = #tabs > 1
+	boardPanel.Size = UDim2.new(1, -32, 0, if #tabs > 1 then 470 + TAB_HEIGHT else 470)
+	if #tabs > 1 then
+		for index, tab in tabs do
+			local button = newButton(tab.text, tab.text, boardTabs, tab.onPicked)
+			button.LayoutOrder = index
+			button.Size = UDim2.new(0, 60, 1, 0)
+			button.BackgroundColor3 = if tab.selected then COLORS.gold else COLORS.panel
+			button.TextColor3 = if tab.selected then COLORS.ink else COLORS.white
+		end
+	end
+end
+
+-- board: one of those given to kit.setBoards. rows: nil if the list couldn't be read.
 function ArcadeUI.showBoard(board: any, rows: { any }?, loading: boolean)
 	boardTitle.Text = board.title
 	boardDetail.Text = if loading
