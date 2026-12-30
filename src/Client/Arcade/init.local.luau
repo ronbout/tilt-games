@@ -15,6 +15,8 @@ local GameCatalog = require(shared:WaitForChild("GameCatalog")) :: any
 local SkinCatalog = require(shared:WaitForChild("SkinCatalog")) :: any
 local ArcadeUI = require(script:WaitForChild("ArcadeUI")) :: any
 local Effects = require(script:WaitForChild("Effects")) :: any
+local JumpCourse = require(script:WaitForChild("JumpCourse")) :: any -- prototype
+local LiftInput = require(script:WaitForChild("LiftInput")) :: any
 local PhoneSetup = require(script:WaitForChild("PhoneSetup")) :: any
 local RollingBall = require(script:WaitForChild("RollingBall")) :: any
 local TiltInput = require(script:WaitForChild("TiltInput")) :: any
@@ -127,11 +129,14 @@ end
 -- With one game there is nothing to choose, so open it. A second game needs a home screen here.
 local entry = GameCatalog.games[1]
 local running = require(entry.folder:WaitForChild("Client")).start(newKit(entry)) :: any
-ArcadeUI.onBack = running.openMenu
-TossTest.new({
+
+-- Prototypes, until there is a real jumping game
+local labKit = {
 	ui = ArcadeUI,
 	effects = Effects,
 	tilt = TiltInput,
+	lift = LiftInput,
+	phone = PhoneSetup,
 	newBall = function(position: Vector3): any
 		local ball = RollingBall.new(skin, position)
 		table.insert(balls, ball)
@@ -143,7 +148,27 @@ TossTest.new({
 		end
 	end,
 	back = running.openMenu,
-})
+}
+local jumpCourse = JumpCourse.new(labKit)
+local labRow = ArcadeUI.newMenuRow("Lab", 99, 44)
+ArcadeUI.newColumns(labRow)
+for index, lab in { { "Jump Course", jumpCourse.open }, { "Lift Test", TossTest.new(labKit).open } } do
+	local button
+	button = ArcadeUI.newButton(lab[1], `{lab[1]} (test)`, labRow, function()
+		if LiftInput.available() then
+			lab[2]()
+		else
+			button.Text = "Phones only"
+		end
+	end)
+	button.LayoutOrder = index
+	button.Size = UDim2.new(0, 60, 1, 0)
+end
+
+ArcadeUI.onBack = function()
+	jumpCourse.close()
+	running.openMenu()
+end
 ArcadeUI.onCalibrate = function()
 	PhoneSetup.calibrate(running.openMenu)
 end

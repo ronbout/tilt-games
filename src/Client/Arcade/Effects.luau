@@ -71,7 +71,7 @@ local function ripple(position: Vector3, color: Color3, fromRadius: number, toRa
 	ring.Color = color
 	ring.Transparency = 0.35
 	ring.Size = Vector3.new(0.1, fromRadius * 2, fromRadius * 2)
-	ring.CFrame = CFrame.new(position.X, 3.3, position.Z) * CFrame.Angles(0, 0, math.pi / 2)
+	ring.CFrame = CFrame.new(position.X, math.max(3.3, position.Y + 0.3), position.Z) * CFrame.Angles(0, 0, math.pi / 2)
 	ring.Parent = workspace
 	local info = TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	TweenService:Create(ring, info, { Size = Vector3.new(0.1, toRadius * 2, toRadius * 2), Transparency = 1 }):Play()
@@ -87,7 +87,7 @@ local function confetti(position: Vector3)
 	holder.CanTouch = false
 	holder.Transparency = 1
 	holder.Size = Vector3.one
-	holder.Position = Vector3.new(position.X, 4, position.Z)
+	holder.Position = Vector3.new(position.X, math.max(4, position.Y + 1), position.Z)
 	holder.Parent = workspace
 	for _, color in CONFETTI do
 		local emitter = Instance.new("ParticleEmitter")

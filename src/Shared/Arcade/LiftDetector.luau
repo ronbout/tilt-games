@@ -22,12 +22,24 @@ export type Detector = {
 
 local LiftDetector = {}
 
--- m/s. Slower upward pushes are wobbles, or the phone stopping on its way back down.
--- Set from simulated lifts; to be tuned with real ones.
-LiftDetector.LIFT_SPEED = 0.5
+-- Tuned on a real Android phone: comfortable lifts were 0.36 to 0.58 m/s with a push of 0.4 to 0.9 g,
+-- and ordinary tilting never registered. Wobbles can reach the speed, but not the push.
+local LIFT_SPEED = 0.28 -- m/s
+local LIFT_PEAK = 0.25 -- g
+local FULL_SPEED = 0.85 -- m/s; lifting harder than this gains nothing, so nobody needs to
+
+-- Quick and firm enough to be on purpose, in either direction
+function LiftDetector.isDeliberate(push: Push): boolean
+	return push.speed >= LIFT_SPEED and push.peak >= LIFT_PEAK
+end
 
 function LiftDetector.isLift(push: Push): boolean
-	return push.up and push.speed >= LiftDetector.LIFT_SPEED
+	return push.up and LiftDetector.isDeliberate(push)
+end
+
+-- 0 for the gentlest lift, 1 for a full one
+function LiftDetector.strength(push: Push): number
+	return math.clamp((push.speed - LIFT_SPEED) / (FULL_SPEED - LIFT_SPEED), 0, 1)
 end
 
 -- rest and gravity: average readings with the phone held still

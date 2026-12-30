@@ -12,11 +12,11 @@ the thing it's checking belongs in the game, not in the shared script.
 
 | Place in Studio | On disk | What it is |
 |---|---|---|
-| `ReplicatedStorage/Shared/Arcade` | `src/Shared/Arcade` | Shared: `TiltMath`, `SkinCatalog`, `GameCatalog` |
+| `ReplicatedStorage/Shared/Arcade` | `src/Shared/Arcade` | Shared: `TiltMath`, `LiftDetector`, `SkinCatalog`, `GameCatalog` |
 | `ReplicatedStorage/Shared/Games/<Id>` | `src/Shared/Games/<Id>` | One game's scripts: `Info`, `Client`, and any others |
 | `ServerScriptService/Server` | `src/Server` | Shared, on the server: `ArcadeServer`, `PlayerData`, `Leaderboards` |
 | `ServerScriptService/Server/Games/<Id>` | `src/Server/Games` | That game's referee |
-| `StarterPlayerScripts/Client/Arcade` | `src/Client/Arcade` | Shared, on the phone: `ArcadeUI`, `PhoneSetup`, `TiltInput`, `RollingBall`, `BallLook`, `Effects` |
+| `StarterPlayerScripts/Client/Arcade` | `src/Client/Arcade` | Shared, on the phone: `ArcadeUI`, `PhoneSetup`, `TiltInput`, `LiftInput`, `RollingBall`, `BallLook`, `Effects` |
 | `ReplicatedStorage/Assets/<Id>` | not synced | One game's models, such as the mazes |
 | `ReplicatedStorage/Remotes` | not synced | Messages between phone and server |
 
@@ -68,6 +68,8 @@ The maze is the worked example. Copy its shape.
 the Top 10 button, camera and `Workspace.Arena` tray still assume one game. The second game has to add
 the home screen, and a way to stop a game when the player leaves it.
 
+**Experiments:** `TossTest` and `JumpCourse`. Remove them once there is a real jumping game.
+
 ## Rules for saved progress
 
 - Players' progress is the one thing we can't rebuild. When in doubt, don't touch it.
@@ -93,7 +95,9 @@ the home screen, and a way to stop a game when the player leaves it.
 - Lock the screen to portrait, or it rotates while you tilt.
 - Measure the screen with `kit.ui.fullScreenSize()`. The camera's own size leaves out the notch area.
 - **Lift and toss games:** ask for a short, quick lift with both hands on the phone. Never ask for a throw,
-  and never reward a harder movement beyond a gentle limit. Not yet tried on a real phone.
+  and never reward a harder movement beyond a gentle limit. On the first Android phone, comfortable lifts were 0.36 to 0.58 m/s and tilting never
+  set one off, so `LiftDetector` counts anything from 0.28. The iPhone hasn't been tried yet.
+- Use `LiftInput` for lifts. It works out each phone's units, and swaps up and down after two wrong-way pushes.
 - Roblox's newer motion controls can't be published yet (December 2026). When they can, only
   `TiltInput` should need to change.
 

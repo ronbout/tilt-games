@@ -16,24 +16,15 @@ local WOBBLE_SECONDS = 6
 local GRIP = "Keep both hands on the phone!"
 
 -- How a lift becomes a toss
-local FULL_SPEED = 1.6 -- m/s; lifting harder than this gains nothing, so nobody needs to
 local MIN_HEIGHT, MAX_HEIGHT = 12, 70 -- studs
 local MIN_AIR, MAX_AIR = 0.6, 1.1 -- seconds
 
 local TossTest = {}
 
--- Studio has no sensors, so tests can set a FakeAcceleration attribute on Workspace
-local function fakeAcceleration(): Vector3?
-	return if RunService:IsStudio() then workspace:GetAttribute("FakeAcceleration") :: Vector3? else nil
-end
-
-local function readAcceleration(): Vector3
-	return fakeAcceleration() or UserInputService:GetDeviceAcceleration().Position
-end
-
--- kit: { ui, effects, tilt, newBall(position), hideBalls(), back() }
-function TossTest.new(kit: any)
+-- kit: { ui, effects, tilt, lift, newBall(position), hideBalls(), back() }
+function TossTest.new(kit: any): { open: () -> () }
 	local ui, effects, tilt = kit.ui, kit.effects, kit.tilt
+	local readAcceleration = kit.lift.acceleration
 	local colors = ui.colors
 
 	local floor = workspace:WaitForChild("Arena"):WaitForChild("Floor") :: BasePart
@@ -78,17 +69,13 @@ function TossTest.new(kit: any)
 	end
 
 	-- The ball flies straight up at the camera and lands back where it was
-	local function toss(speed: number)
+	local function toss(push: any)
 		inAir = true
-		local strength = math.clamp(
-			(speed - LiftDetector.LIFT_SPEED) / (FULL_SPEED - LiftDetector.LIFT_SPEED),
-			0,
-			1
-		)
+		local strength = LiftDetector.strength(push)
 		local height = MIN_HEIGHT + (MAX_HEIGHT - MIN_HEIGHT) * strength
 		local seconds = MIN_AIR + (MAX_AIR - MIN_AIR) * strength
 		local levels = if strength < 0.33 then 1 elseif strength < 0.67 then 2 else 3
-		score.Text = string.format("%s toss!\n%.2f m/s", ({ "Small", "Medium", "BIG" })[levels], speed)
+		score.Text = string.format("%s toss!\n%.2f m/s", ({ "Small", "Medium", "BIG" })[levels], push.speed)
 		effects.buzz()
 		effects.ballAppears(pad)
 		local rest = ball.part.Size.X / 2 + 0.05
@@ -126,7 +113,7 @@ function TossTest.new(kit: any)
 			end
 			onPush = function(push: any)
 				if not inAir and LiftDetector.isLift(push) then
-					toss(push.speed)
+					toss(push)
 				end
 			end
 		end)
@@ -203,7 +190,7 @@ function TossTest.new(kit: any)
 		local lifts: { any } = {}
 		local waitingForLift = false
 		onPush = function(push: any)
-			if waitingForLift and push.speed >= 0.35 then
+			if waitingForLift and LiftDetector.isDeliberate(push) then
 				waitingForLift = false
 				table.insert(lifts, push)
 				effects.buzz()
@@ -294,17 +281,6 @@ function TossTest.new(kit: any)
 		"tossPlay"
 	)
 
-	local row = ui.newMenuRow("TossTest", 99, 44)
-	local button = ui.newButton("Open", "Toss Test (experiment)", row, function()
-		if UserInputService.AccelerometerEnabled or fakeAcceleration() then
-			measure()
-		else
-			guide("Phones and tablets only", "This device doesn't have a motion sensor we can use.")
-		end
-	end)
-	button.Size = UDim2.fromScale(1, 1)
-
-	-- Also keeps the sensor awake on phones that only run it while something is listening
 	UserInputService.DeviceAccelerationChanged:Connect(function()
 		sensorEvents += 1
 	end)
@@ -318,6 +294,8 @@ function TossTest.new(kit: any)
 			onPush(push)
 		end
 	end)
+
+	return { open = measure }
 end
 
 return TossTest
