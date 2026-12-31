@@ -20,7 +20,8 @@ local CAMERA_LEAN = 30 -- degrees from straight down, so the height of the ball 
 local FLAT = Vector3.new(1, 0, 1)
 
 -- before, after: how many seconds either side of the bounce belong to it rather than to its neighbors
-type Hit = { at: number, used: number, normal: Vector3, reported: boolean, judged: boolean, before: number, after: number }
+-- fall: how fast the ball came down. used, lean: the lift and tilt it was hit with, which a late swing can still improve
+type Hit = { at: number, fall: number, used: number, lean: Vector3, reported: boolean, judged: boolean, before: number, after: number }
 
 local Client = {}
 
@@ -211,11 +212,19 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		return (1 + physics.bounciness) * physics.power * math.min(speed, physics.fullSpeed)
 	end
 
-	local function limitHeight()
+	local function normalOf(lean: Vector3): Vector3
+		return (Vector3.yAxis + lean * math.sin(math.rad(physics.maxLean))).Unit
+	end
+
+	-- The speed a ball leaves the paddle with. Only the paddle decides the direction: however the ball was
+	-- drifting before, it's forgotten, or it would seem to have the momentum of a rolling ball.
+	local function leaving(fall: number, lean: Vector3, speed: number): Vector3
+		local normal = normalOf(lean)
+		local into = fall * normal.Y
+		local along = normal * into - Vector3.yAxis * fall
+		local out = normal * (physics.bounciness * into + boost(speed)) + along
 		local most = math.sqrt(2 * GRAVITY * physics.maxHeight)
-		if velocity.Y > most then
-			velocity *= most / velocity.Y
-		end
+		return if out.Y > most then out * (most / out.Y) else out
 	end
 
 	-- Notes how well the lift for a bounce was timed. now: how far to look for it
@@ -242,20 +251,27 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		)
 	end
 
-	-- A lift just after the bounce still counts, by speeding the ball up in the air
-	local function lateLift(now: number)
+	-- People swing through the ball, so the lift and tilt just after the bounce still count.
+	-- The ball is corrected in the air, too soon after the hit to notice.
+	local function lateSwing(now: number, leanNow: Vector3)
 		local current = hit
 		if not current then
 			return
 		end
-		if now - current.at <= math.min(physics.forgiveness, current.after) then
+		local late = now - current.at
+		local lean, used = current.lean, current.used
+		-- Easing back toward flat isn't aiming, so that keeps the tilt it was hit with
+		local easingOff = leanNow:Dot(lean) > 0 and leanNow.Magnitude <= lean.Magnitude
+		if late <= math.min(physics.aimForgiveness, current.after) and not easingOff and leanNow.Magnitude > 0 then
+			lean = leanNow
+		end
+		if late <= math.min(physics.forgiveness, current.after) then
 			local speed = lift.fastest(current.at - math.min(physics.forgiveness, current.before), now)
-			local extra = boost(speed) - boost(current.used)
-			if extra > 0 then
-				velocity += current.normal * extra
-				current.used = speed
-				limitHeight()
-			end
+			used = math.max(used, speed)
+		end
+		if lean ~= current.lean or used ~= current.used then
+			velocity += leaving(current.fall, lean, used) - leaving(current.fall, current.lean, current.used)
+			current.lean, current.used = lean, used
 		end
 		if not current.reported and now - current.at >= math.min(physics.watchSeconds, current.after) then
 			report(current, now)
@@ -303,7 +319,7 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		loseHeart("Too many outside the bullseye.")
 	end
 
-	local function bounce(normal: Vector3, now: number)
+	local function bounce(lean: Vector3, now: number)
 		local previous = hit
 		-- With quick bounces, a lift belongs to whichever bounce it was nearer
 		local before = if previous then now - previous.at - previous.after else math.huge
@@ -311,12 +327,10 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 			report(previous, previous.at + previous.after)
 		end
 		local speed = lift.fastest(now - math.min(physics.forgiveness, before), now)
-		local into = -velocity:Dot(normal)
-		local sideways = velocity + normal * into
-		velocity = normal * (physics.bounciness * into + boost(speed)) + sideways * (1 - physics.grip)
-		limitHeight()
-		hit = { at = now, used = speed, normal = normal, reported = false, judged = false, before = before, after = secondsToLand() / 2 }
-		effects.knock(math.clamp(into / 60, 0.25, 1))
+		local fall = math.max(-velocity.Y, 0)
+		velocity = leaving(fall, lean, speed)
+		hit = { at = now, fall = fall, used = speed, lean = lean, reported = false, judged = false, before = before, after = secondsToLand() / 2 }
+		effects.knock(math.clamp(fall / 60, 0.25, 1))
 		effects.buzz()
 
 		local height = peak
@@ -354,8 +368,8 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 			return
 		end
 		local now = os.clock()
-		local lean = (tilt.read() :: Vector3) * math.sin(math.rad(physics.maxLean))
-		local normal = (Vector3.yAxis + lean).Unit
+		local lean = tilt.read() :: Vector3 -- length 0 to 1
+		local normal = normalOf(lean)
 
 		-- The paddle shows the tilt and nudges up with the lift
 		local effort = math.clamp(lift.speed() / physics.fullSpeed, 0, 1)
@@ -365,7 +379,7 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 			return
 		end
 
-		lateLift(now)
+		lateSwing(now, lean)
 		local step = deltaTime * pace()
 		velocity -= Vector3.new(0, GRAVITY * step, 0)
 		velocity -= velocity * FLAT * math.min(physics.sideDrag * step, 1)
@@ -378,7 +392,7 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 				missed = true
 			elseif velocity:Dot(normal) < 0 then
 				position -= normal * gap
-				bounce(normal, now)
+				bounce(lean, now)
 				if state ~= "playing" then
 					return
 				end

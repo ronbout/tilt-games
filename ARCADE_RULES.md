@@ -108,6 +108,10 @@ The home screen makes a card for every game by itself.
   the phone moving when the ball landed", use `listenForSpeed`, `fastest(from, to)` and `noteHit` after each hit, and look a little either side
   of the moment (the paddle allows 0.15 s) so near misses still count. Its forgiveness is a first guess.
 - Use `LiftInput` for lifts. It works out each phone's units and which way is up, and keeps checking.
+- **People swing through a hit.** Tilt and lift are both still changing at the moment of impact, so read them a
+  little after it as well. Reading the tilt only at impact made a full swing to the right go straight up.
+- **Rolling has momentum, striking doesn't.** A rolling ball should take a moment to turn. A struck ball goes where
+  the paddle points, whatever it was doing before.
 - **Never trust a reading of the phone "at rest" without checking it was still.** One taken from a moving phone
   turned lifts upside down for the round, and the game then learned that as a fact about the phone (v38).
 - **Anything learned about a phone must be able to be unlearned.** A wrong guess should cost a few lifts, not the visit.
