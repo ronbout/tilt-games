@@ -5,9 +5,9 @@
 local CupSettings = {}
 
 -- The levels.
---   sideways, depth: how much of the phone's tilt the hand follows, left and right, and away and back.
---     1 is all of it, 0.5 is half, and 0 turns that direction off. It scales both how far the cup leans
---     and how far the hand glides.
+--   sideways, depth: how much of the phone's tilt moves the cup, left and right, and away and back.
+--     1 is all of it, 0.5 is half, and 0 turns that direction off. Whatever these are, the cup is always seen to
+--     lean exactly as far as the phone, so that it feels like the player's own hand.
 --   pace: speeds up everything about the ball. Gravity grows with pace squared.
 --   feel: anything in `physics` below that is different on this level
 CupSettings.levels = {
@@ -53,7 +53,7 @@ CupSettings.physics = {
 
 	-- The hand, at full tilt (25 degrees) on a level that follows all of it
 	glide = 8, -- how far it slides toward the low side
-	leanDegrees = 25, -- how far the cup leans: the same as the phone
+	leanDegrees = 25, -- how far the cup leans. 25 is the same as the phone
 	followSpeed = 14, -- how quickly it follows the phone. Lower is smoother but lags
 
 	-- The catch

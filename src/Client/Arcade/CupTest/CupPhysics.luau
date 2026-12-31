@@ -8,6 +8,7 @@ local BALL_RADIUS = 1.5
 local STRING_BELOW = 5 -- where the string is tied, below the cup's opening
 local GRIP_BELOW = 10 -- the cup leans around the hand, not around its own rim
 local JUMP = 2 -- how far the hand is seen to move up on a full lift
+local TIP_OUT = Vector3.new(-3, 26, 0) -- how a caught ball hops out: to the left, away from the arm
 local LONGEST_STEP = 1 / 20 -- seconds, in case the game stutters
 local REFLICK_SECONDS = 0.4 -- so that the end of one lift isn't taken for another
 
@@ -34,10 +35,12 @@ function CupPhysics.new(level: any, center: Vector3): any
 	local sim = {
 		phase = "hanging" :: Phase,
 		frame = CFrame.new(center), -- the middle of the cup's opening
+		shown = CFrame.new(center), -- the same spot, but leaning as far as the phone does
 		position = center - Vector3.new(0, STRING_BELOW + length, 0), -- the ball
 		velocity = Vector3.zero,
 	}
 	local hand = Vector3.zero -- how much of its full glide it's at, each way
+	local phone = Vector3.zero -- the tilt the cup is seen at, which follows the phone smoothly
 	local flick: Flick? = nil
 	local lastPull = -math.huge -- lifts from before this have been used
 	local cleared = false -- the ball has been above the cup since the flick
@@ -45,7 +48,6 @@ function CupPhysics.new(level: any, center: Vector3): any
 	local leaving = false -- the ball is tipping out, so it can't be caught
 	local passed: { at: number, spot: Vector3, close: boolean }? = nil -- it just missed, but the cup may still make it
 	local caughtAt = 0
-	local tipSide = 1
 
 	function sim.anchor(): Vector3
 		return sim.frame * Vector3.new(0, -STRING_BELOW, 0)
@@ -105,13 +107,19 @@ function CupPhysics.new(level: any, center: Vector3): any
 
 	local function moveHand(seconds: number, lean: Vector3, rising: number): Vector3
 		local target = Vector3.new(lean.X * level.sideways, 0, lean.Z * level.depth)
-		local moved = (target - hand) * (1 - math.exp(-feel("followSpeed") * seconds))
+		local follow = 1 - math.exp(-feel("followSpeed") * seconds)
+		local moved = (target - hand) * follow
 		hand += moved
-		local up = Vector3.yAxis + hand * math.tan(math.rad(feel("leanDegrees")))
+		phone += (lean - phone) * follow
+		local function leaning(tilt: Vector3): CFrame
+			local up = Vector3.yAxis + tilt * math.tan(math.rad(feel("leanDegrees")))
+			return CFrame.fromRotationBetweenVectors(Vector3.yAxis, up.Unit)
+		end
 		local jump = math.clamp(rising / feel("fullLift"), 0, 1) * JUMP
 		sim.frame = CFrame.new(center + hand * feel("glide") + Vector3.new(0, jump - GRIP_BELOW, 0))
-			* CFrame.fromRotationBetweenVectors(Vector3.yAxis, up.Unit)
+			* leaning(hand)
 			* CFrame.new(0, GRIP_BELOW, 0)
+		sim.shown = CFrame.new(sim.frame.Position) * leaning(phone)
 		return moved * feel("glide")
 	end
 
@@ -185,9 +193,8 @@ function CupPhysics.new(level: any, center: Vector3): any
 			if now - caughtAt < feel("restSeconds") then
 				return nil
 			end
-			tipSide = -tipSide
 			sim.phase = "flying"
-			sim.velocity = Vector3.new(tipSide * 8, 26, 0)
+			sim.velocity = TIP_OUT
 			leaving, lastPull = true, now
 			return "tip"
 		end

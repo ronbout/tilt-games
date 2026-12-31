@@ -11,11 +11,14 @@ local CupSettings = require(script:WaitForChild("CupSettings")) :: any
 
 local CENTER = Vector3.new(0, 80, 0) -- the middle of the cup's opening when the phone is flat
 local CAMERA_FOV = 40
-local CAMERA_PITCH = 24 -- degrees down, so the inside of the cup shows
-local VIEW_MIDDLE = Vector3.new(0, -4, 0) -- from the center
-local VIEW_HALF_HEIGHT, VIEW_HALF_WIDTH = 28, 15
-local FRONT = 3 -- how far in front of the cup's edge the ball hangs
-local PASS_SPEED = 14 -- how quickly the ball moves between hanging in front of the cup and falling into it
+-- The player looks down at their own hand, a little from behind so that the height of the ball shows
+local CAMERA_LEAN = 35 -- degrees from straight down
+local TOWARD_EYE = Vector3.new(0, math.cos(math.rad(CAMERA_LEAN)), math.sin(math.rad(CAMERA_LEAN)))
+local VIEW_MIDDLE = Vector3.new(0, 0, 7) -- from the center
+local VIEW_HALF_HEIGHT, VIEW_HALF_WIDTH = 26, 15
+local BESIDE = Vector3.new(-1, 0, 0.2) -- the side of the cup the ball hangs on, clear of the arm
+local CLEARANCE = 2.5 -- how far outside the cup's edge it hangs
+local PASS_SPEED = 14 -- how quickly the ball moves between beside the cup and over it
 
 local SAYINGS = {
 	catch = "Caught it!",
@@ -35,7 +38,7 @@ function CupTest.new(kit: any): { open: () -> (), close: () -> () }
 	local sim: any = nil
 	local state: "closed" | "waiting" | "playing" = "closed"
 	local level = CupSettings.levels[1]
-	local inFront = 1 -- 1 when the ball is in front of the cup, 0 when it's in line with it
+	local aside = 1 -- 1 when the ball is beside the cup, 0 when it's in line with it
 	local mood = "happy"
 
 	local label = ui.newLabel("CupStatus", "", 22, Enum.Font.GothamBold, ui.gui)
@@ -44,16 +47,16 @@ function CupTest.new(kit: any): { open: () -> (), close: () -> () }
 	label.TextStrokeTransparency = 0.4
 	ui.onlyIn(label, "cupPlay")
 
-	-- The ball hangs in front of the cup, passes in front of it on the way up, and then lines up to fall in
+	-- The ball hangs beside the cup, passes beside it on the way up, and lines up with it once it's above,
+	-- so that the player can see where it will land
 	local function draw(deltaTime: number)
 		local offset = sim.position - sim.frame.Position
-		local dropping = sim.phase == "caught" or (offset.Y > 0 and sim.velocity.Y < 0)
-		inFront += ((if dropping then 0 else 1) - inFront) * (1 - math.exp(-PASS_SPEED * deltaTime))
-		local forward = Vector3.new(0, 0, CupPhysics.feel(level, "cupRadius") + FRONT)
-		local shown = sim.position + forward * inFront
+		local over = sim.phase == "caught" or offset.Y > 2 or (offset.Y > 0 and sim.velocity.Y < 0)
+		aside += ((if over then 0 else 1) - aside) * (1 - math.exp(-PASS_SPEED * deltaTime))
+		local shown = sim.position + BESIDE * (CupPhysics.feel(level, "cupRadius") + CLEARANCE) * aside
 		ball.part.CFrame = CFrame.new(shown)
-		scene.move(sim.frame)
-		scene.drawString(sim.anchor() + Vector3.new(0, 0, 1.7), shown, CupPhysics.feel(level, "stringLength"))
+		scene.move(sim.shown)
+		scene.drawString(sim.shown * (Vector3.new(0, 1 - CupPhysics.STRING_BELOW, 0) + BESIDE * 1.9), shown, CupPhysics.feel(level, "stringLength"))
 	end
 
 	-- result: "catch", "close", "miss" or "short"
@@ -90,10 +93,10 @@ function CupTest.new(kit: any): { open: () -> (), close: () -> () }
 		kit.showTray(false)
 		scene = CupScene.new(CENTER, CupPhysics.feel(level, "cupRadius"))
 		sim = CupPhysics.new(level, CENTER)
-		inFront, mood = 1, "happy"
+		aside, mood = 1, "happy"
 		if not ball then
 			ball = kit.newBall(CENTER)
-			ball.facing = Vector3.new(0, math.sin(math.rad(CAMERA_PITCH)), math.cos(math.rad(CAMERA_PITCH)))
+			ball.facing = TOWARD_EYE
 			function ball.getMood(): string
 				return mood
 			end
@@ -149,11 +152,10 @@ function CupTest.new(kit: any): { open: () -> (), close: () -> () }
 		local halfTan = math.tan(math.rad(CAMERA_FOV / 2))
 		local aspect = screen.X / math.max(screen.Y, 1)
 		local distance = math.max(VIEW_HALF_HEIGHT / halfTan, VIEW_HALF_WIDTH / (halfTan * aspect))
-		local pitch = math.rad(CAMERA_PITCH)
 		local target = CENTER + VIEW_MIDDLE
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.FieldOfView = CAMERA_FOV
-		camera.CFrame = CFrame.lookAt(target + Vector3.new(0, math.sin(pitch), math.cos(pitch)) * distance, target)
+		camera.CFrame = CFrame.lookAt(target + TOWARD_EYE * distance, target, Vector3.new(0, 0, -1))
 	end)
 
 	local bar, buttons

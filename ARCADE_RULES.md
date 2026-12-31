@@ -139,6 +139,8 @@ The home screen makes a card for every game by itself.
 - **Keep the play area like the real world.** No aiming guides, rings or glows drawn on it. In the paddle game the
   bullseye is the only circle. (The user, after v38: guide circles made it impossible to tell what was what.)
 
+- **The phone is the player's hand.** Anything held is seen in first person, looking down at the player's own arm, and
+  leans as the phone leans. Never show it from the front, as if someone else were holding it.
 - Purple, yellow and chunky, like the artwork. Take colors from `kit.ui.colors`.
 - The ball must stand out from every floor, wall and hole in every skin.
 - Skins are data: add one to a pack in `SkinCatalog` and it appears in the picker and on the ball. Six fit in a pack.
