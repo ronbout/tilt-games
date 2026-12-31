@@ -251,34 +251,8 @@ logoLayout.SortOrder = Enum.SortOrder.LayoutOrder
 logoLayout.Padding = UDim.new(0, 12)
 logoLayout.Parent = logo
 
--- A flat drawing of a ball, for menus. Returns it and a function that changes its skin.
-local function newBallPicture(name: string, size: number, parent: Instance): (Frame, (any) -> ())
-	local picture = Instance.new("Frame")
-	picture.Name = name
-	picture.Size = UDim2.fromOffset(size, size)
-	round(picture, size / 2)
-	local edge = Instance.new("UIStroke") -- keeps the purple ball visible on the purple menu
-	edge.Color = COLORS.white
-	edge.Thickness = 3
-	edge.Parent = picture
-	local band = Instance.new("Frame")
-	band.Name = "Stripe"
-	band.AnchorPoint = Vector2.new(0.5, 0.5)
-	band.Position = UDim2.fromScale(0.5, 0.5)
-	band.Size = UDim2.fromScale(0.18, 0.97)
-	band.BorderSizePixel = 0
-	band.Parent = picture
-	BallLook.buildFace(picture)
-	picture.Parent = parent
-	local function setSkin(skin: any)
-		picture.BackgroundColor3 = skin.body
-		band.BackgroundColor3 = skin.stripe
-	end
-	setSkin(SkinCatalog.default)
-	return picture, setSkin
-end
-
-local mascot, setMascotSkin = newBallPicture("Mascot", 60, logo)
+local mascot, setMascotSkin = BallLook.newPicture("Mascot", 60, logo)
+setMascotSkin(SkinCatalog.default)
 mascot.LayoutOrder = 1
 
 local function newLogoWord(text: string, order: number, top: Color3, bottom: Color3)
@@ -567,59 +541,111 @@ local function newPanel(name: string, titleText: string, height: number): (Frame
 	return panel, title
 end
 
-local skinsPanel = newPanel("SkinsPanel", "Pick your ball", 400)
+local SKIN_COLUMNS = 3
+local skinsPanel = newPanel("SkinsPanel", "Pick your ball", 412)
 onlyIn(skinsPanel, "skins")
 local skinsDetail = newLabel("Detail", "", 14, Enum.Font.GothamMedium, skinsPanel)
 skinsDetail.Position = UDim2.fromOffset(12, 44)
 skinsDetail.Size = UDim2.new(1, -24, 0, 22)
 skinsDetail.TextColor3 = COLORS.gold
 
-local skinTiles: { [string]: { button: TextButton, caption: TextLabel, outline: UIStroke, shade: Frame } } = {}
-for index, skin in SkinCatalog.skins do
-	local column, line = (index - 1) % 2, math.floor((index - 1) / 2)
-	local tile = newButton(skin.id, "", skinsPanel, function()
+-- A tab for each pack, and a page of balls under it
+local packTabs = Instance.new("Frame")
+packTabs.Name = "Packs"
+packTabs.Position = UDim2.fromOffset(10, 74)
+packTabs.Size = UDim2.new(1, -20, 0, 36)
+packTabs.BackgroundTransparency = 1
+packTabs.Parent = skinsPanel
+
+type Tile = { button: TextButton, caption: TextLabel, outline: UIStroke, shade: Frame }
+local skinTiles: { [string]: Tile } = {}
+local packViews: { { tab: TextButton, page: Frame } } = {}
+
+local function showPack(shown: number)
+	for index, view in packViews do
+		view.page.Visible = index == shown
+		view.tab.BackgroundColor3 = if index == shown then COLORS.gold else COLORS.panel
+		view.tab.TextColor3 = if index == shown then COLORS.ink else COLORS.white
+	end
+end
+
+local function newSkinTile(skin: any, index: number, page: Frame): Tile
+	local column, line = (index - 1) % SKIN_COLUMNS, math.floor((index - 1) / SKIN_COLUMNS)
+	local tile = newButton(skin.id, "", page, function()
 		ArcadeUI.onPickSkin(skin.id)
 	end)
-	tile.Position = UDim2.new(column / 2, if column == 0 then 14 else 7, 0, 78 + line * 154)
-	tile.Size = UDim2.new(0.5, -21, 0, 146)
-	local picture, setSkin = newBallPicture("Ball", 78, tile)
+	tile.Position = UDim2.new(column / SKIN_COLUMNS, 4, 0, line * 142)
+	tile.Size = UDim2.new(1 / SKIN_COLUMNS, -8, 0, 134)
+	local picture, setSkin = BallLook.newPicture("Ball", 56, tile)
 	picture.AnchorPoint = Vector2.new(0.5, 0)
-	picture.Position = UDim2.new(0.5, 0, 0, 14)
+	picture.Position = UDim2.new(0.5, 0, 0, 27)
 	setSkin(skin)
 	local shade = Instance.new("Frame")
 	shade.Name = "Shade"
-	shade.AnchorPoint = Vector2.new(0.5, 0)
-	shade.Position = UDim2.new(0.5, 0, 0, 13)
-	shade.Size = UDim2.fromOffset(80, 80)
+	shade.Size = UDim2.fromScale(1, 1)
 	shade.BackgroundColor3 = COLORS.ink
-	shade.BackgroundTransparency = 0.35
+	shade.BackgroundTransparency = 0.45
 	shade.ZIndex = 10
-	round(shade, 40)
+	round(shade, 10)
 	shade.Parent = tile
-	local caption = newLabel("Caption", "", 14, Enum.Font.GothamBold, tile)
-	caption.Position = UDim2.fromOffset(4, 98)
-	caption.Size = UDim2.new(1, -8, 0, 40)
+	local caption = newLabel("Caption", "", 13, Enum.Font.GothamBold, tile)
+	caption.Position = UDim2.fromOffset(2, 92)
+	caption.Size = UDim2.new(1, -4, 0, 36)
+	caption.ZIndex = 11
 	local outline = Instance.new("UIStroke")
 	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	outline.Color = COLORS.gold
 	outline.Thickness = 3
 	outline.Parent = tile
-	skinTiles[skin.id] = { button = tile, caption = caption, outline = outline, shade = shade }
+	return { button = tile, caption = caption, outline = outline, shade = shade }
+end
+
+-- There are hundreds of little shapes in here, so it waits until someone looks
+local function buildPacks()
+	for index, pack in SkinCatalog.packs do
+		local tab = newButton(pack.name, pack.name, packTabs, function()
+			showPack(index)
+		end)
+		tab.TextSize = 13
+		tab.Position = UDim2.new((index - 1) / #SkinCatalog.packs, 3, 0, 0)
+		tab.Size = UDim2.new(1 / #SkinCatalog.packs, -6, 1, 0)
+		local page = Instance.new("Frame")
+		page.Name = pack.name .. "Page"
+		page.Position = UDim2.fromOffset(9, 122)
+		page.Size = UDim2.new(1, -18, 0, 280)
+		page.BackgroundTransparency = 1
+		page.Parent = skinsPanel
+		for place, skin in pack.skins do
+			skinTiles[skin.id] = newSkinTile(skin, place, page)
+		end
+		packViews[index] = { tab = tab, page = page }
+	end
 end
 
 function ArcadeUI.showSkins(stars: number, maxStars: number, selected: string)
-	skinsDetail.Text = `★ {stars} / {maxStars}`
-	for _, skin in SkinCatalog.skins do
-		local tile = skinTiles[skin.id]
-		local unlocked = stars >= skin.stars
-		tile.shade.Visible = not unlocked
-		tile.outline.Enabled = skin.id == selected
-		tile.button.AutoButtonColor = unlocked
-		tile.caption.TextColor3 = if unlocked then COLORS.white else COLORS.muted
-		tile.caption.Text = if skin.id == selected
-			then `{skin.name}\nSelected`
-			elseif unlocked then `{skin.name}\nTap to use`
-			else `{skin.name}\nUnlocks at ★ {skin.stars}`
+	if #packViews == 0 then
+		buildPacks()
+	end
+	local unlockedCount, total = 0, 0
+	for _, pack in SkinCatalog.packs do
+		for _, skin in pack.skins do
+			local tile = skinTiles[skin.id]
+			local unlocked = stars >= skin.stars
+			total += 1
+			unlockedCount += if unlocked then 1 else 0
+			tile.shade.Visible = not unlocked
+			tile.outline.Enabled = skin.id == selected
+			tile.button.AutoButtonColor = unlocked
+			tile.caption.TextColor3 = if unlocked then COLORS.white else COLORS.muted
+			tile.caption.Text = if skin.id == selected
+				then `{skin.name}\nSelected`
+				elseif unlocked then `{skin.name}\nTap to use`
+				else `{skin.name}\nNeeds ★ {skin.stars}`
+		end
+	end
+	skinsDetail.Text = `★ {stars} / {maxStars}   {unlockedCount} of {total} balls unlocked`
+	if not ArcadeUI.isShowing("skins") then
+		showPack(SkinCatalog.packOf(selected))
 	end
 	ArcadeUI.setMode("skins")
 end

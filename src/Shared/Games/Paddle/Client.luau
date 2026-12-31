@@ -145,7 +145,7 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 			previous = previous,
 			longest = longest,
 			timings = timings,
-			newSkin = kit.newlyUnlockedSkin(starsBefore),
+			newSkins = kit.newlyUnlockedSkins(starsBefore),
 			note = if ranked then "Checking the Top 10..." else nil,
 		}
 		view.showResult(result)

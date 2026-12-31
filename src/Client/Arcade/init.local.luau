@@ -100,8 +100,8 @@ local function newKit(entry: any): any
 		ArcadeUI.setMode("menu")
 	end
 
-	-- The skin earned since the star count was `before`, if any
-	function kit.newlyUnlockedSkin(before: number): any
+	-- The names of the skins earned since the star count was `before`, or nil
+	function kit.newlyUnlockedSkins(before: number): string?
 		return SkinCatalog.newlyUnlocked(before, stars())
 	end
 

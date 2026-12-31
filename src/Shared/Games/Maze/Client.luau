@@ -220,7 +220,7 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 			stars = MazeCatalog.getStars(id, seconds),
 			falls = falls,
 			next = MazeCatalog.getNext(id),
-			newSkin = kit.newlyUnlockedSkin(starsBefore),
+			newSkins = kit.newlyUnlockedSkins(starsBefore),
 		}
 
 		local isRun = inRun

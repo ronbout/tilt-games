@@ -136,7 +136,7 @@ function PaddleUI.build(ui: any, actions: any): any
 	ui.addMessageMode("paddleResult")
 	ui.onlyIn(ui.newBar("PaddleResultBar", { { "Worlds", actions.menu }, { "Again", actions.restart } }), "paddleResult")
 
-	-- result: { world, mode, reason, score, count, previous, longest, timings, newSkin, note }
+	-- result: { world, mode, reason, score, count, previous, longest, timings, newSkins, note }
 	function view.showResult(result: any)
 		local world = result.world
 		local isBullseye = result.mode == "bullseye"
@@ -181,8 +181,8 @@ function PaddleUI.build(ui: any, actions: any): any
 				)
 			)
 		end
-		if result.newSkin then
-			table.insert(lines, `<b><font color="#FFCD46">New ball unlocked: {result.newSkin.name}!</font></b>`)
+		if result.newSkins then
+			table.insert(lines, `<b><font color="#FFCD46">New ball unlocked: {result.newSkins}!</font></b>`)
 		end
 		if result.note then
 			table.insert(lines, `<b>{result.note}</b>`)

@@ -170,8 +170,8 @@ function MazeUI.build(ui: any, actions: any): any
 				table.insert(lines, `\n<b>{nextLevel.category.name} unlocked!</b>`)
 			end
 		end
-		if result.newSkin then
-			table.insert(lines, `\n<b><font color="#FFCD46">New ball unlocked: {result.newSkin.name}!</font></b>`)
+		if result.newSkins then
+			table.insert(lines, `\n<b><font color="#FFCD46">New ball unlocked: {result.newSkins}!</font></b>`)
 		end
 		nextButton.Visible = nextLevel ~= nil
 		nextButton.BackgroundColor3 = if nextLevel then nextLevel.category.accent else colors.panel

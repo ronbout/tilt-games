@@ -66,7 +66,7 @@ number you might tune in one file, `PaddleSettings`. Do the same in new games.
    | `kit.setBoards(boards, first)` | Describe the Top 10, or several with tabs |
    | `kit.setHelp(lines)`, `kit.showHelp(fn)` | What "How to play" says, and showing it the first time |
    | `kit.ui.addMessageMode(mode)` | Needed for a game's own results screen, so other games' buttons stay hidden |
-   | `kit.newlyUnlockedSkin(starsBefore)` | The skin just earned, if any |
+   | `kit.newlyUnlockedSkins(starsBefore)` | Names of the skins just earned, or nil |
    | `kit.send(...)`, `kit.request(...)` | Talk to this game's referee |
 
 4. **`Server/Games/<Id>`** (the referee) returns `newSave`, `mergeSave`, `onEvent`,
@@ -137,6 +137,8 @@ The home screen makes a card for every game by itself.
 
 - Purple, yellow and chunky, like the artwork. Take colors from `kit.ui.colors`.
 - The ball must stand out from every floor, wall and hole in every skin.
+- Skins are data: add one to a pack in `SkinCatalog` and it appears in the picker and on the ball. Six fit in a pack.
+  Original designs only, no characters that belong to someone.
 - Every fall and every win gets a sound, a buzz and a face.
 
 ## Checklist before publishing
