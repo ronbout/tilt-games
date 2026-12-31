@@ -54,6 +54,7 @@ CupSettings.physics = {
 	-- The hand, at full tilt (25 degrees) on a level that follows all of it
 	glide = 8, -- how far it slides toward the low side
 	leanDegrees = 25, -- how far the cup leans. 25 is the same as the phone
+	viewFollow = 1, -- how much the view goes with the hand. 1 keeps the hand still on the screen, as it is on the phone
 	followSpeed = 14, -- how quickly it follows the phone. Lower is smoother but lags
 
 	-- The catch

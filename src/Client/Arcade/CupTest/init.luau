@@ -11,13 +11,14 @@ local CupSettings = require(script:WaitForChild("CupSettings")) :: any
 
 local CENTER = Vector3.new(0, 80, 0) -- the middle of the cup's opening when the phone is flat
 local CAMERA_FOV = 40
--- The player looks down at their own hand, a little from behind so that the height of the ball shows
-local CAMERA_LEAN = 35 -- degrees from straight down
+-- The view is the paddle game's, shrunk as much as the hand is, so that the hand is the same size in the same place.
+-- The phone is where the hand is, so only the hand and what it holds should show: never the arm.
+local CAMERA_LEAN = 30 -- degrees from straight down
 local TOWARD_EYE = Vector3.new(0, math.cos(math.rad(CAMERA_LEAN)), math.sin(math.rad(CAMERA_LEAN)))
-local VIEW_MIDDLE = Vector3.new(0, 0, 7) -- from the center
-local VIEW_HALF_HEIGHT, VIEW_HALF_WIDTH = 26, 15
-local BESIDE = Vector3.new(-1, 0, 0.2) -- the side of the cup the ball hangs on, clear of the arm
-local CLEARANCE = 2.5 -- how far outside the cup's edge it hangs
+local VIEW_MIDDLE = Vector3.new(0, 11, 1) -- from the center
+local VIEW_HALF_HEIGHT, VIEW_HALF_WIDTH, VIEW_BACK = 40, 18, 15
+local BESIDE = Vector3.new(-1, 0, 0.2) -- the side of the cup the ball hangs on, clear of the hand
+local CLEARANCE = 4.5 -- how far outside the cup's edge it hangs
 local PASS_SPEED = 14 -- how quickly the ball moves between beside the cup and over it
 
 local SAYINGS = {
@@ -151,8 +152,10 @@ function CupTest.new(kit: any): { open: () -> (), close: () -> () }
 		local screen = ui.fullScreenSize()
 		local halfTan = math.tan(math.rad(CAMERA_FOV / 2))
 		local aspect = screen.X / math.max(screen.Y, 1)
-		local distance = math.max(VIEW_HALF_HEIGHT / halfTan, VIEW_HALF_WIDTH / (halfTan * aspect))
-		local target = CENTER + VIEW_MIDDLE
+		local distance = math.max(VIEW_HALF_HEIGHT / halfTan, VIEW_HALF_WIDTH / (halfTan * aspect)) + VIEW_BACK
+		distance *= CupScene.HAND_SCALE
+		local moved = (sim.frame.Position - CENTER) * Vector3.new(1, 0, 1) * CupPhysics.feel(level, "viewFollow")
+		local target = CENTER + VIEW_MIDDLE * CupScene.HAND_SCALE + moved
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.FieldOfView = CAMERA_FOV
 		camera.CFrame = CFrame.lookAt(target + TOWARD_EYE * distance, target, Vector3.new(0, 0, -1))

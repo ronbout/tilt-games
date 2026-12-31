@@ -65,7 +65,7 @@ local newBlob, newTube = Hand.newBlob, Hand.newTube
 -- Built around a handle that runs along Z, with the wrist toward +Z
 
 -- A right hand, palm up: the palm is under the handle, the fingers curl over it from the left and the thumb from the right
-local function build(model: Model, skin: Color3)
+local function build(model: Model, skin: Color3, bare: boolean?)
 	local nail = skin:Lerp(WHITE, 0.45)
 	newBlob(model, "Palm", Vector3.new(16, 8, 20), CFrame.new(0.6, -4.8, 27), skin)
 	newBlob(model, "ThumbBase", Vector3.new(7.5, 7, 13), CFrame.new(5.6, -3.6, 28) * CFrame.Angles(0, math.rad(14), 0), skin)
@@ -93,20 +93,25 @@ local function build(model: Model, skin: Color3)
 	newBlob(model, "Nail", Vector3.new(2.3, 1.2, 2.8), CFrame.new(thumbTip + Vector3.new(-0.2, 1.4, -0.5)), nail)
 
 	newTube(model, "Wrist", 5, skin, { Vector3.new(1.4, -5.6, 34), Vector3.new(3, -7.5, 47) })
+	if bare then
+		newTube(model, "Wrist", 5, skin, { Vector3.new(3, -7.5, 47), Vector3.new(8, -14, 92) })
+		return
+	end
 	newTube(model, "Cuff", 6.6, SLEEVE:Lerp(WHITE, 0.25), { Vector3.new(3, -7.6, 47.5), Vector3.new(3.2, -7.9, 49.5) })
 	newTube(model, "Sleeve", 7.2, SLEEVE, { Vector3.new(3.5, -8.4, 52), Vector3.new(8, -14, 92) })
 end
 
 -- Adds a hand to a model whose pivot is at the origin, and repaints it once Roblox says what the player looks like.
 -- place: where the handle's origin goes in the model. scale: 1 is the size that holds the table tennis paddle.
-function Hand.new(holder: Model, place: CFrame, scale: number)
+-- bare: leaves out the sleeve, so that none of it shows at the edge of the screen on a steep tilt.
+function Hand.new(holder: Model, place: CFrame, scale: number, bare: boolean?)
 	local arm = Instance.new("Model")
 	arm.Name = "Hand"
 	arm.Parent = holder
 
 	local function paint(skin: Color3)
 		arm:ClearAllChildren()
-		build(arm, skin)
+		build(arm, skin, bare)
 		local pivot = holder:GetPivot()
 		for _, part in arm:GetChildren() do
 			if part:IsA("BasePart") then

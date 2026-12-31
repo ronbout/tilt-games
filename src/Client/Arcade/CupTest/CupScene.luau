@@ -1,5 +1,5 @@
 --!strict
--- What Ball in a Cup looks like: a wooden cup held out in front of you, your hand, the string, and a lawn far below.
+-- What Ball in a Cup looks like: a wooden cup in your hand, held like the paddle, the string, and a lawn far below.
 -- Everything is built from plain parts, so it needs no models or uploads.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,10 +8,10 @@ local Hand = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Arca
 local newPart, newDisc = Hand.newPart, Hand.newDisc
 
 local GROUND_DROP = 70 -- how far the ground is below the cup
-local HAND_SCALE = 0.7
--- Which way the handle runs from the cup: back toward the player, down, and off to the right like a right arm.
--- That leaves the ball in sight, hanging to the left of the arm.
-local HANDLE = CFrame.new(0, -4.2, 0) * CFrame.Angles(0, math.rad(38), 0) * CFrame.Angles(math.rad(35), 0, 0)
+local HAND_SCALE = 0.5 -- 1 is the paddle's
+-- The handle runs straight back toward the player, as the paddle's does, so that the hand comes up from the bottom
+-- of the screen, where the player's real one is
+local HANDLE = CFrame.new(0, -2.4, 0)
 local CUP_DEEP = 5
 local PIECES = 16 -- in the string
 local STRING_THICK = 0.35
@@ -29,6 +29,7 @@ export type Scene = {
 }
 
 local CupScene = {}
+CupScene.HAND_SCALE = HAND_SCALE
 
 local function buildCup(model: Model, radius: number)
 	-- A bowl made of slices, each narrower than the one above
@@ -48,9 +49,9 @@ local function buildCup(model: Model, radius: number)
 		local rod = newPart(model, name, size, along * CFrame.new(-(from + to) / 2, 0, 0), color, Enum.Material.Wood)
 		rod.Shape = Enum.PartType.Cylinder
 	end
-	newRod("Handle", 2.6, 0, 22, WOOD)
-	newRod("Collar", 3.2, 4.4, 5.4, DARK_WOOD)
-	newRod("HandleEnd", 3.1, 22, 23.2, DARK_WOOD)
+	newRod("Handle", 2, 0, 17.5, WOOD)
+	newRod("Collar", 2.6, radius + 0.4, radius + 1.2, DARK_WOOD)
+	newRod("HandleEnd", 2.5, 17.2, 18.2, DARK_WOOD)
 end
 
 -- center: the middle of the cup's opening when it's upright. radius: of the opening
@@ -62,7 +63,7 @@ function CupScene.new(center: Vector3, radius: number): Scene
 	local model = Instance.new("Model")
 	model.Name = "Cup"
 	buildCup(model, radius)
-	Hand.new(model, HANDLE * CFrame.new(0, 0.5, -4), HAND_SCALE)
+	Hand.new(model, HANDLE * CFrame.new(0, 0.35, 0), HAND_SCALE, true)
 	model.WorldPivot = CFrame.identity
 	model:PivotTo(CFrame.new(center))
 	model.Parent = folder
