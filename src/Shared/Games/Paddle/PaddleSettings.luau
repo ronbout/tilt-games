@@ -31,7 +31,7 @@ PaddleSettings.worlds = {
 			bounciness = 0.8,
 			startHeight = 30,
 			maxHeight = 60,
-			maxLean = 5.5,
+			maxLean = 3, -- gentle, so a beginner's ball stays on the paddle: a full tilt from the middle just reaches the edge
 		},
 		stars = { 300, 1200, 3000 },
 	},
@@ -95,7 +95,9 @@ PaddleSettings.physics = {
 	aimForgiveness = 0.1, -- seconds after a bounce that a tilt can still aim it, since people swing through the ball
 	watchSeconds = 0.35, -- how far either side of a bounce to look when judging the timing
 	perfectSeconds = 0.06, -- early or late by less than this is "Perfect!"
-	maxLean = 8, -- paddle angle in degrees at full tilt. Higher sends the ball further sideways
+	maxLean = 8, -- the angle in degrees that steers the ball at full tilt. Higher sends the ball further sideways
+	visibleLean = 22, -- how far the paddle is seen to tilt at full tilt. Only for looks: maxLean steers the ball
+	followSpeed = 25, -- how quickly the paddle is seen to follow the phone. Lower is smoother but lags
 	sideDrag = 0.5, -- slows sideways drifting
 	startHeight = 20,
 	maxHeight = 45,

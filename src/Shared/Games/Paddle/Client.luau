@@ -23,8 +23,8 @@ local HIGH_LEAN, HIGH_BACK = 16, 1.3 -- the lean by then, and how many times fur
 local FLAT = Vector3.new(1, 0, 1)
 
 -- before, after: how many seconds either side of the bounce belong to it rather than to its neighbors
--- fall: how fast the ball came down. used, lean: the lift and tilt it was hit with, which a late swing can still improve
-type Hit = { at: number, fall: number, used: number, lean: Vector3, reported: boolean, judged: boolean, before: number, after: number }
+-- from: how high the ball was. fall: how fast it came down. used, lean: the lift and tilt it was hit with, which a late swing can still improve
+type Hit = { at: number, from: number, fall: number, used: number, lean: Vector3, reported: boolean, judged: boolean, before: number, after: number }
 
 local Client = {}
 
@@ -52,6 +52,7 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 	local position, velocity = CENTER, Vector3.zero
 	local cameraRise = 0 -- 0 to 1: how far the camera has moved for high bounces
 	local peak = 0 -- highest it has been since the last bounce
+	local shown = Vector3.zero -- the tilt the paddle is seen at, which follows the phone smoothly
 	local missed = false -- it has dropped past the paddle
 	local hit: Hit? = nil
 
@@ -220,14 +221,14 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		return (1 + feel("bounciness")) * feel("power") * math.min(speed, physics.fullSpeed)
 	end
 
-	local function normalOf(lean: Vector3): Vector3
-		return (Vector3.yAxis + lean * math.sin(math.rad(feel("maxLean")))).Unit
+	local function normalOf(lean: Vector3, degrees: number): Vector3
+		return (Vector3.yAxis + lean * math.sin(math.rad(degrees))).Unit
 	end
 
 	-- The speed a ball leaves the paddle with. Only the paddle decides the direction: however the ball was
 	-- drifting before, it's forgotten, or it would seem to have the momentum of a rolling ball.
 	local function leaving(fall: number, lean: Vector3, speed: number): Vector3
-		local normal = normalOf(lean)
+		local normal = normalOf(lean, feel("maxLean"))
 		local into = fall * normal.Y
 		local along = normal * into - Vector3.yAxis * fall
 		local out = normal * (feel("bounciness") * into + boost(speed)) + along
@@ -337,7 +338,7 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		local speed = lift.fastest(now - math.min(physics.forgiveness, before), now)
 		local fall = math.max(-velocity.Y, 0)
 		velocity = leaving(fall, lean, speed)
-		hit = { at = now, fall = fall, used = speed, lean = lean, reported = false, judged = false, before = before, after = secondsToLand() / 2 }
+		hit = { at = now, from = position.Y, fall = fall, used = speed, lean = lean, reported = false, judged = false, before = before, after = secondsToLand() / 2 }
 		effects.knock(math.clamp(fall / 60, 0.25, 1))
 		effects.buzz()
 
@@ -377,9 +378,11 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		end
 		local now = os.clock()
 		local lean = tilt.read() :: Vector3 -- length 0 to 1
-		local normal = normalOf(lean)
 
-		-- The paddle shows the tilt and nudges up with the lift
+		-- The paddle is seen to tilt much further than the ball is steered, so that it clearly follows the phone.
+		-- The ball meets the paddle where it's seen, and only the direction it leaves in uses the real steering.
+		shown = shown:Lerp(lean, 1 - math.exp(-physics.followSpeed * deltaTime))
+		local normal = normalOf(shown, physics.visibleLean)
 		local effort = math.clamp(lift.speed() / physics.fullSpeed, 0, 1)
 		local upright = CFrame.fromRotationBetweenVectors(Vector3.yAxis, normal)
 		scene.move(CFrame.new(CENTER + normal * effort * 2) * upright)
@@ -399,7 +402,7 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 			if ((position - CENTER) * FLAT).Magnitude > RADIUS + radius / 2 then
 				missed = true
 			elseif velocity:Dot(normal) < 0 then
-				position -= normal * gap
+				position -= Vector3.yAxis * (gap / normal.Y)
 				bounce(lean, now)
 				if state ~= "playing" then
 					return
@@ -412,7 +415,7 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 			loseBall("It got away!")
 		elseif hit and not hit.judged and now - hit.at > math.min(physics.forgiveness, hit.after) and not missed then
 			hit.judged = true -- too late for a lift to save this bounce, so see how high it will go
-			local height = position.Y - CENTER.Y - radius + math.max(velocity.Y, 0) ^ 2 / (2 * GRAVITY)
+			local height = position.Y - hit.from + math.max(velocity.Y, 0) ^ 2 / (2 * GRAVITY)
 			if height < physics.deadHeight then
 				loseBall("It ran out of bounce.")
 			end
@@ -480,6 +483,7 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		scene.move(CFrame.new(CENTER))
 		roundsPlayed += 1
 		cameraRise = 0
+		shown = Vector3.zero
 
 		score, bounces, hits, streak, longest = 0, 0, 0, 0, 0
 		hearts = if mode == "bullseye" then bullseye.hearts else 1
