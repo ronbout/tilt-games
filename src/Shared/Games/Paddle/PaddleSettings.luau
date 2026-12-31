@@ -6,7 +6,7 @@ local PaddleSettings = {}
 
 -- The three levels. Never change an id: progress and Top 10s are saved under it.
 --   pace: speeds up everything about the ball, so bounces are the same height but quicker. Gravity grows with
---     pace squared. These match the real worlds if the ball is a 40 mm table tennis ball.
+--     pace squared. Earth and Mars match the real ones if the ball is a 40 mm table tennis ball.
 --   circle, smallest: radius of the Bullseye circle at the start, and as small as it gets
 --   freeBounces: bounces allowed outside the circle after it moves, to get the ball over there
 --   grounds: looks from PaddleScene. More than one takes turns, round by round.
@@ -20,11 +20,19 @@ PaddleSettings.worlds = {
 		level = "Beginner",
 		about = "Slow, floaty bounces",
 		accent = Color3.fromRGB(104, 126, 178),
-		pace = 1.42,
+		pace = 1.6, -- the real Moon is 1.42, but good high bounces took so long that it felt like slow motion
 		circle = 8.5,
 		smallest = 4,
 		freeBounces = 3,
 		grounds = { "moon" },
+		-- As high as Mars, but floatier: about 1.5 seconds between hits
+		feel = {
+			power = 22,
+			bounciness = 0.8,
+			startHeight = 30,
+			maxHeight = 60,
+			maxLean = 5.5,
+		},
 		stars = { 300, 1200, 3000 },
 	},
 	{
@@ -40,7 +48,7 @@ PaddleSettings.worlds = {
 		freeBounces = 2,
 		grounds = { "mars" },
 		-- As lively as Earth, but hit less hard: with Earth's power, the lighter gravity left 1.4 seconds between
-		-- hits, which is slower than the Moon. This is about 1.
+		-- hits, which is as slow as the Moon. This is about 1.1.
 		feel = {
 			power = 21,
 			bounciness = 0.8,
