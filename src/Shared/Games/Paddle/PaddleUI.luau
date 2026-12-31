@@ -13,14 +13,14 @@ PaddleUI.HELP = {
 	"Hold your phone flat with both hands. It's your paddle! Give a small, quick lift just as the ball lands. Good timing sends it higher.",
 	"",
 	"<b>Aim</b>",
-	"Tilt the phone. The ball bounces toward the low side. The white ring shows where it will land, and closes in as it does.",
+	"Tilt the phone. The ball bounces toward the low side.",
 	"",
 	"<b>Bullseye</b>",
-	"Land the ball in the green circle. The faint ring shows where the circle goes next, so you can aim ahead. You get a free bounce to follow it. After that, a bounce outside costs a heart, and so does losing the ball.",
-	"High bounces and long streaks score more. Gold circles are worth triple. Bullseye scores earn stars and count for the Top 10.",
+	"Land the ball on the bullseye. It moves, and it shrinks as you go. You get a few free bounces to follow it. After that, a bounce outside costs a heart, and so does losing the ball.",
+	"High bounces and long streaks score more. A gold bullseye is worth triple. Bullseye scores earn stars and count for the Top 10.",
 	"",
 	"<b>Keep It Up</b>",
-	"One ball, no circle. Your score is how far the ball climbs in total. It slowly speeds up!",
+	"One ball, no bullseye. Your score is how far the ball climbs in total. It slowly speeds up!",
 }
 
 -- actions: play(worldId, mode), menu, restart, level
@@ -147,7 +147,7 @@ function PaddleUI.build(ui: any, actions: any): any
 		}
 		if isBullseye then
 			table.insert(lines, `<font size="28" color="#FFCD46">{ui.starText(PaddleRules.getStars(world, result.score))}</font>`)
-			table.insert(lines, `{result.count} in the circle, best streak {result.longest}`)
+			table.insert(lines, `{result.count} bullseyes, best streak {result.longest}`)
 			local missing = world.stars[PaddleRules.getStars(world, result.score) + 1]
 			if missing then
 				table.insert(lines, `Next star at {missing}`)

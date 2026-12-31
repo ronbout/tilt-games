@@ -56,9 +56,8 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 	local timings: { number } = {} -- milliseconds after the bounce; negative is early
 
 	-- The circle
-	local spot, nextSpot = Vector2.zero, Vector2.zero
+	local spot = Vector2.zero
 	local staysLeft, freeBounces, circles = 0, 0, 0
-	local justMoved = false
 
 	local actions: any = {}
 	local view = PaddleUI.build(ui, setmetatable({}, {
@@ -74,20 +73,10 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		return world.pace * (if mode == "climb" then PaddleRules.climbPace(bounces) else 1)
 	end
 
-	-- Seconds of the ball's own time until it's back at paddle height
-	local function timeToLand(): number
-		local height = math.max(position.Y - CENTER.Y - radius, 0)
-		return (velocity.Y + math.sqrt(velocity.Y ^ 2 + 2 * GRAVITY * height)) / GRAVITY
-	end
-
+	-- Seconds until the ball is back at paddle height
 	local function secondsToLand(): number
-		return timeToLand() / pace()
-	end
-
-	local function landingSpot(): Vector2
-		local drift = (1 - math.exp(-physics.sideDrag * timeToLand())) / physics.sideDrag
-		local offset = position - CENTER + velocity * drift
-		return Vector2.new(offset.X, offset.Z)
+		local height = math.max(position.Y - CENTER.Y - radius, 0)
+		return (velocity.Y + math.sqrt(velocity.Y ^ 2 + 2 * GRAVITY * height)) / GRAVITY / pace()
 	end
 
 	---------------------------------------------------------------- Score
@@ -110,22 +99,18 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 	end
 
 	local function drawCircles()
-		if mode ~= "bullseye" then
+		if mode == "bullseye" then
+			scene.setCircle(spot, circleRadius(), isGold())
+		else
 			scene.setCircle(nil, 0, false)
-			scene.setNextCircle(nil, 0)
-			return
 		end
-		scene.setCircle(spot, circleRadius(), isGold())
-		scene.setNextCircle(if staysLeft <= 1 then nextSpot else nil, circleRadius())
 	end
 
 	local function moveCircle(to: Vector2)
 		spot = to
-		nextSpot = PaddleRules.nextSpot(spot, circleRadius(), hits, random)
 		staysLeft = PaddleRules.hitsToMove(hits)
 		freeBounces = world.freeBounces
 		circles += 1
-		justMoved = true
 	end
 
 	local function finish(reason: string)
@@ -197,11 +182,9 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		view.setTiming("")
 		ball.hide()
 		effects.ballLost()
-		scene.setLanding(nil, 0)
 		if mode == "bullseye" then
 			circles -= 1 -- a new ball isn't a new circle, so it mustn't bring the next gold one closer
 			moveCircle(Vector2.zero) -- where the new ball comes down
-			justMoved = false
 			drawCircles()
 		end
 		ball.later(NEXT_BALL_SECONDS, launch)
@@ -238,6 +221,10 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 	-- Notes how well the lift for a bounce was timed. now: how far to look for it
 	local function report(current: Hit, now: number)
 		current.reported = true
+		lift.noteHit(
+			current.at - math.min(physics.hitSeconds, current.before),
+			current.at + math.min(physics.hitSeconds, current.after)
+		)
 		local from = current.at - math.min(physics.watchSeconds, current.before)
 		local speed, at = lift.fastest(from, now)
 		-- Fastest right at the start means it's the end of the last bounce's lift
@@ -279,48 +266,41 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		streak += 1
 		longest = math.max(longest, streak)
 		local gold = isGold()
-		local direct = justMoved and circles > 1
 		local points, centered = PaddleRules.points({
 			distance = distance,
 			radius = circleRadius(),
 			height = height,
 			streak = streak,
 			gold = gold,
-			direct = direct,
 		})
 		score += points
 		hits += 1
-		justMoved = false
 		freeBounces = 0
 		local praise = if gold
 			then " Gold!"
 			elseif centered then " Dead center!"
-			elseif direct then " Straight there!"
 			else ""
 		if streak % bullseye.heartEvery == 0 and hearts < bullseye.mostHearts then
 			hearts += 1
 			praise = " Extra heart!"
 		end
 		view.say(`+{points}{praise}`, true)
-		scene.flash(true)
 		effects.chime(streak)
 		staysLeft -= 1
 		if staysLeft <= 0 then
-			moveCircle(nextSpot)
+			moveCircle(PaddleRules.nextSpot(spot, circleRadius(), hits, random))
 		end
 	end
 
 	local function landOutside()
-		justMoved = false
 		if freeBounces > 0 then
 			freeBounces -= 1
-			view.say("Follow the circle!", nil)
+			view.say("Follow the bullseye!", nil)
 			return
 		end
 		freeBounces = world.freeBounces -- another chance to get back
-		scene.flash(false)
 		view.say("Outside!", false)
-		loseHeart("Too many outside the circle.")
+		loseHeart("Too many outside the bullseye.")
 	end
 
 	local function bounce(normal: Vector3, now: number)
@@ -406,11 +386,6 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		end
 		ball.part.CFrame = CFrame.new(position)
 
-		-- A ring where the ball will land, closing in until the moment to lift
-		local landing = landingSpot()
-		local onPaddle = not missed and landing.Magnitude < RADIUS + 1
-		scene.setLanding(if onPaddle then landing else nil, radius + secondsToLand() * 5)
-
 		if missed and position.Y < CENTER.Y - FALL then
 			loseBall("It got away!")
 		elseif hit and not hit.judged and now - hit.at > math.min(physics.forgiveness, hit.after) and not missed then
@@ -475,7 +450,6 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		roundsOn[world.id] = played + 1
 		scene.setGround(world.grounds[played % #world.grounds + 1])
 		scene.move(CFrame.new(CENTER))
-		scene.setLanding(nil, 0)
 		roundsPlayed += 1
 
 		score, bounces, hits, streak, longest = 0, 0, 0, 0, 0
@@ -491,10 +465,11 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		state = "waiting"
 		kit.phone.awaitFlat(function()
 			tilt.keysUsed = false
-			lift.listen(function() end) -- only the live speed is needed
 			ui.setMode("paddlePlay")
-			kit.send("started", world.id, mode)
-			launch()
+			lift.listenForSpeed(function()
+				kit.send("started", world.id, mode)
+				launch()
+			end)
 		end)
 	end
 

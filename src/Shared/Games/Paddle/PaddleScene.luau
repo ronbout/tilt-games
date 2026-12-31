@@ -1,5 +1,5 @@
 --!strict
--- What the paddle game looks like: the paddle, the hand holding it, the rings drawn on it, and the ground far below.
+-- What the paddle game looks like: the paddle, the hand holding it, the bullseye painted on it, and the ground far below.
 -- Everything is built from plain parts, so it needs no models or uploads.
 
 local Players = game:GetService("Players")
@@ -8,8 +8,7 @@ local PaddleRules = require(script.Parent:WaitForChild("PaddleRules")) :: any
 
 local RADIUS = PaddleRules.PADDLE_RADIUS
 local GROUND_DROP = 62 -- how far the ground is below the paddle
-local PIXELS = 20 -- per stud, for the rings
-local FLASH = 0.3 -- how strongly the rubber lights up; much more hides the circles
+local PIXELS = 20 -- per stud, for the bullseye
 local WOOD = Color3.fromRGB(214, 168, 108)
 local DARK_WOOD = Color3.fromRGB(128, 74, 40)
 local RED_RUBBER = Color3.fromRGB(150, 6, 18)
@@ -18,16 +17,12 @@ local SLEEVE = Color3.fromRGB(104, 52, 196)
 local DEFAULT_SKIN = Color3.fromRGB(214, 160, 122)
 
 local WHITE = Color3.new(1, 1, 1)
-local GREEN = Color3.fromRGB(70, 235, 120)
 local GOLD = Color3.fromRGB(255, 205, 50)
 
 export type Scene = {
 	setGround: (name: string) -> (),
 	move: (frame: CFrame) -> (), -- the middle of the paddle's top surface
 	setCircle: (spot: Vector2?, radius: number, gold: boolean) -> (),
-	setNextCircle: (spot: Vector2?, radius: number) -> (),
-	setLanding: (spot: Vector2?, radius: number) -> (),
-	flash: (good: boolean) -> (),
 	destroy: () -> (),
 }
 
@@ -148,35 +143,6 @@ local function matchSkin(model: Model, repaint: (Color3) -> ())
 	end)
 end
 
----------------------------------------------------------------- Rings drawn on the rubber
-
-local function newRing(name: string, parent: Instance, color: Color3, thickness: number, fill: number): (Frame, UIStroke)
-	local ring = Instance.new("Frame")
-	ring.Name = name
-	ring.AnchorPoint = Vector2.new(0.5, 0.5)
-	ring.BackgroundColor3 = color
-	ring.BackgroundTransparency = fill
-	ring.BorderSizePixel = 0
-	ring.Visible = false
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
-	corner.Parent = ring
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = color
-	stroke.Thickness = thickness
-	stroke.Parent = ring
-	ring.Parent = parent
-	return ring, stroke
-end
-
-local function place(ring: Frame, spot: Vector2?, radius: number)
-	ring.Visible = spot ~= nil
-	if spot then
-		ring.Position = UDim2.new(0.5, spot.X * PIXELS, 0.5, spot.Y * PIXELS)
-		ring.Size = UDim2.fromOffset(radius * 2 * PIXELS, radius * 2 * PIXELS)
-	end
-end
-
 ---------------------------------------------------------------- Grounds
 
 type Ground = { rubber: Color3, build: (parent: Instance, top: Vector3, random: Random) -> () }
@@ -288,20 +254,24 @@ function PaddleScene.new(center: Vector3): Scene
 	model.Parent = folder
 
 	local gui = Instance.new("SurfaceGui")
-	gui.Name = "Rings"
+	gui.Name = "Paint"
 	gui.Face = Enum.NormalId.Top
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = PIXELS
-	gui.LightInfluence = 0
+	gui.LightInfluence = 1
 	gui.ClipsDescendants = true
 	gui.Adornee = board
 	gui.Parent = board
-	local nextRing = newRing("NextCircle", gui, WHITE, 4, 1)
-	local circle, circleEdge = newRing("Circle", gui, GREEN, 9, 0.62)
-	local middle, middleEdge = newRing("Middle", circle, GREEN, 3, 0.55)
-	middle.Visible = true
-	middle.Position = UDim2.fromScale(0.5, 0.5)
-	local landing = newRing("Landing", gui, WHITE, 8, 1)
+	-- One plain disc of paint
+	local circle = Instance.new("Frame")
+	circle.Name = "Circle"
+	circle.AnchorPoint = Vector2.new(0.5, 0.5)
+	circle.BorderSizePixel = 0
+	circle.Visible = false
+	circle.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = circle
 
 	matchSkin(model, function(skin)
 		arm:ClearAllChildren()
@@ -312,8 +282,6 @@ function PaddleScene.new(center: Vector3): Scene
 	end)
 
 	local groundFolder: Folder? = nil
-	local rubberColor = RED_RUBBER
-	local flashColor, flashedAt = WHITE, -math.huge
 
 	return {
 		setGround = function(name)
@@ -326,33 +294,20 @@ function PaddleScene.new(center: Vector3): Scene
 			ground.build(holder, center - Vector3.new(0, GROUND_DROP, 0), Random.new(7))
 			holder.Parent = folder
 			groundFolder = holder
-			rubberColor = ground.rubber
-			rubber.Color = rubberColor
+			rubber.Color = ground.rubber
 		end,
 
 		move = function(frame)
 			model:PivotTo(frame)
-			local fade = math.clamp((os.clock() - flashedAt) / 0.35, 0, 1)
-			rubber.Color = rubberColor:Lerp(flashColor, FLASH * (1 - fade))
 		end,
 
 		setCircle = function(spot, radius, gold)
-			place(circle, spot, radius)
-			local color = if gold then GOLD else GREEN
-			circle.BackgroundColor3, circleEdge.Color = color, color
-			middle.BackgroundColor3, middleEdge.Color = color, color
-			middle.Size = UDim2.fromScale(PaddleRules.CENTER_SIZE, PaddleRules.CENTER_SIZE)
-		end,
-		setNextCircle = function(spot, radius)
-			place(nextRing, spot, radius)
-		end,
-		setLanding = function(spot, radius)
-			place(landing, spot, radius)
-		end,
-
-		flash = function(good)
-			flashColor = if good then Color3.fromRGB(110, 230, 130) else Color3.fromRGB(255, 120, 90)
-			flashedAt = os.clock()
+			circle.Visible = spot ~= nil
+			if spot then
+				circle.Position = UDim2.new(0.5, spot.X * PIXELS, 0.5, spot.Y * PIXELS)
+				circle.Size = UDim2.fromOffset(radius * 2 * PIXELS, radius * 2 * PIXELS)
+				circle.BackgroundColor3 = if gold then GOLD else WHITE
+			end
 		end,
 
 		destroy = function()

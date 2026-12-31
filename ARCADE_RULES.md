@@ -58,7 +58,7 @@ number you might tune in one file, `PaddleSettings`. Do the same in new games.
    | `kit.phone.awaitFlat(fn)` / `.cancel()` | Wait for a flat phone / stop waiting. Call `cancel` in `openMenu` |
    | `kit.tilt.read()` / `.hasMotion()` / `.keysUsed` | Steering, sensor present, keyboard used |
    | `kit.newBall(position)` | The ball in the player's skin: `popUp`, `dropInto`, `push`, `getMood`... |
-   | `kit.lift.available()` / `.listen` / `.fastest` | Lifts, and how fast the phone is moving up |
+   | `kit.lift.available()` / `.listen` / `.listenForSpeed` + `.noteHit` / `.fastest` | Lifts, and how fast the phone is moving up |
    | `kit.effects` | Sounds (`knock`, `chime`...), confetti, `buzz()` |
    | `kit.showTray(shown)` | Hide the shared tray if the game doesn't use it. Always put it back |
    | `kit.ui` | `newMenuRow`, `newBar`, `newLabel`, `newButton`, `onlyIn`, `setMode`, `showMessage` |
@@ -105,9 +105,13 @@ The home screen makes a card for every game by itself.
   and never reward a harder movement beyond a gentle limit. On the first Android phone, comfortable lifts were 0.36 to 0.58 m/s and tilting never
   set one off, so `LiftDetector` counts anything from 0.28. The iPhone hasn't been tried yet.
 - **A lift or a speed?** For "the player lifted", such as a jump, use `LiftInput.listen`. For "how fast was
-  the phone moving when the ball landed", use `LiftInput.fastest(from, to)`, and look a little either side
+  the phone moving when the ball landed", use `listenForSpeed`, `fastest(from, to)` and `noteHit` after each hit, and look a little either side
   of the moment (the paddle allows 0.15 s) so near misses still count. Its forgiveness is a first guess.
-- Use `LiftInput` for lifts. It works out each phone's units, and swaps up and down after two wrong-way pushes.
+- Use `LiftInput` for lifts. It works out each phone's units and which way is up, and keeps checking.
+- **Never trust a reading of the phone "at rest" without checking it was still.** One taken from a moving phone
+  turned lifts upside down for the round, and the game then learned that as a fact about the phone (v38).
+- **Anything learned about a phone must be able to be unlearned.** A wrong guess should cost a few lifts, not the visit.
+- Test lift games with a phone that is already moving when the round starts, not only a still one.
 - Roblox's newer motion controls can't be published yet (December 2026). When they can, only
   `TiltInput` should need to change.
 
@@ -123,6 +127,9 @@ The home screen makes a card for every game by itself.
 - Say what counts for the Top 10, and what doesn't, wherever the Top 10 is shown.
 
 ## Look and feel
+
+- **Keep the play area like the real world.** No aiming guides, rings or glows drawn on it. In the paddle game the
+  bullseye is the only circle. (The user, after v38: guide circles made it impossible to tell what was what.)
 
 - Purple, yellow and chunky, like the artwork. Take colors from `kit.ui.colors`.
 - The ball must stand out from every floor, wall and hole in every skin.

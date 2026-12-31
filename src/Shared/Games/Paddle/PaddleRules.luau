@@ -9,7 +9,6 @@ local PaddleRules = {}
 
 PaddleRules.PADDLE_RADIUS = 14
 PaddleRules.STARS_PER_WORLD = 3
-PaddleRules.CENTER_SIZE = bullseye.centerSize
 
 function PaddleRules.getWorld(id: any): any
 	for _, world in PaddleSettings.worlds do
@@ -69,20 +68,19 @@ function PaddleRules.multiplier(streak: number): number
 	return math.min(1 + streak // bullseye.hitsPerMultiplier, bullseye.mostMultiplier)
 end
 
--- hit: { distance, radius, height, streak, gold, direct }. Returns the points, and whether it was in the middle.
+-- hit: { distance, radius, height, streak, gold }. Returns the points, and whether it was in the middle.
 function PaddleRules.points(hit: any): (number, boolean)
 	local centered = hit.distance <= hit.radius * bullseye.centerSize
 	local points = bullseye.points
 		+ bullseye.heightPoints * math.clamp(hit.height / bullseye.fullHeight, 0, 1)
 		+ (if centered then bullseye.centerPoints else 0)
-		+ (if hit.direct then bullseye.directPoints else 0)
 	local total = points * PaddleRules.multiplier(hit.streak) * (if hit.gold then bullseye.goldMultiplier else 1)
 	return math.round(total), centered
 end
 
 -- No one can score more than this in so many hits
 function PaddleRules.mostPoints(hits: number): number
-	local each = bullseye.points + bullseye.heightPoints + bullseye.centerPoints + bullseye.directPoints
+	local each = bullseye.points + bullseye.heightPoints + bullseye.centerPoints
 	return hits * each * bullseye.mostMultiplier * bullseye.goldMultiplier
 end
 

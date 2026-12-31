@@ -43,12 +43,19 @@ function LiftDetector.strength(push: Push): number
 	return math.clamp((push.speed - LIFT_SPEED) / (FULL_SPEED - LIFT_SPEED), 0, 1)
 end
 
+-- How big 1 g is in this phone's units, going by its gravity reading
+function LiftDetector.unitFrom(gravity: Vector3): number
+	return if gravity.Magnitude > 5 then G else 1
+end
+
 -- rest and gravity: average readings with the phone held still
 function LiftDetector.new(rest: Vector3, gravity: Vector3): Detector
-	local includesGravity = rest.Magnitude > 0.5
+	-- At rest a sensor reads either about 1 g or about nothing. Halfway between, so that a phone that wasn't
+	-- quite still can't be taken for the wrong kind, which would turn its lifts upside down.
+	local includesGravity = rest.Magnitude > 0.5 * LiftDetector.unitFrom(gravity)
 	local baseline = rest:Dot(-gravity.Unit)
 	-- How big 1 g is in this phone's units
-	local unit = if includesGravity then rest.Magnitude elseif gravity.Magnitude > 5 then G else 1
+	local unit = if includesGravity then rest.Magnitude else LiftDetector.unitFrom(gravity)
 
 	local detector = {} :: Detector
 	detector.includesGravity = includesGravity

@@ -13,6 +13,7 @@ export type Meter = {
 	speed: number, -- m/s, up is positive
 	feed: (time: number, push: number) -> (),
 	fastest: (from: number, to: number) -> (number, number),
+	fastestDown: (from: number, to: number) -> number,
 }
 
 local SpeedMeter = {}
@@ -50,6 +51,17 @@ function SpeedMeter.new(): Meter
 			end
 		end
 		return best, at
+	end
+
+	-- The same for downward speed, as a positive number
+	function meter.fastestDown(from: number, to: number): number
+		local best = 0
+		for _, entry in history do
+			if entry.time >= from and entry.time <= to then
+				best = math.max(best, -entry.speed)
+			end
+		end
+		return best
 	end
 
 	return meter
