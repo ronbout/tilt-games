@@ -39,6 +39,15 @@ PaddleSettings.worlds = {
 		smallest = 4,
 		freeBounces = 2,
 		grounds = { "mars" },
+		-- As lively as Earth, but hit less hard: with Earth's power, the lighter gravity left 1.4 seconds between
+		-- hits, which is slower than the Moon. This is about 1.
+		feel = {
+			power = 21,
+			bounciness = 0.8,
+			startHeight = 30,
+			maxHeight = 60,
+			maxLean = 5.5,
+		},
 		stars = { 250, 1000, 2500 },
 	},
 	{
@@ -54,6 +63,7 @@ PaddleSettings.worlds = {
 		freeBounces = 2,
 		grounds = { "grass", "sidewalk", "brick" },
 		-- A real ball on a real paddle: a small flick sends it 50 to 70 cm up. At this size, 75 studs is a meter.
+		-- The user, a table tennis player, called this "perfect". Don't change it without asking.
 		feel = {
 			power = 25, -- matching the phone's own speed would be 21; a paddle's blade moves faster than the hand
 			bounciness = 0.8,
