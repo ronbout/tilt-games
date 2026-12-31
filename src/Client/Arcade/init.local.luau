@@ -14,6 +14,7 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local GameCatalog = require(shared:WaitForChild("GameCatalog")) :: any
 local SkinCatalog = require(shared:WaitForChild("SkinCatalog")) :: any
 local ArcadeUI = require(script:WaitForChild("ArcadeUI")) :: any
+local CupTest = require(script:WaitForChild("CupTest")) :: any -- prototype
 local Effects = require(script:WaitForChild("Effects")) :: any
 local JumpCourse = require(script:WaitForChild("JumpCourse")) :: any -- prototype
 local LiftInput = require(script:WaitForChild("LiftInput")) :: any
@@ -206,6 +207,7 @@ local labKit = {
 	tilt = TiltInput,
 	lift = LiftInput,
 	phone = PhoneSetup,
+	showTray = showTray,
 	newBall = function(position: Vector3): any
 		local ball = RollingBall.new(skin, position)
 		table.insert(balls, ball)
@@ -220,6 +222,7 @@ local labKit = {
 		openHome()
 	end,
 }
+local cupTest = CupTest.new(labKit)
 local jumpCourse = JumpCourse.new(labKit)
 local tossTest = TossTest.new(labKit)
 
@@ -234,6 +237,7 @@ for index, entry in GameCatalog.games do
 end
 
 openHome = function()
+	cupTest.close()
 	jumpCourse.close()
 	if current then
 		clients[current.id].close()
@@ -259,6 +263,7 @@ end
 local labRow = ArcadeUI.newMenuRow("Lab", 99, 44, "home")
 ArcadeUI.newColumns(labRow)
 local labs = {
+	{ "Cup test", cupTest.open },
 	{ "Jump test", jumpCourse.open },
 	{ "Lift test", tossTest.open },
 }

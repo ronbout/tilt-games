@@ -193,8 +193,8 @@ function BallLook.newPicture(name: string, size: number, parent: Instance): (Fra
 end
 
 -- Dresses a ball part in a skin from SkinCatalog. Returns a function to call every frame with the
--- mood to show, and one that changes the skin.
-function BallLook.dress(ball: Part, colors: any): ((Mood) -> (), (any) -> ())
+-- mood to show and the side the face is on, and one that changes the skin.
+function BallLook.dress(ball: Part, colors: any): ((Mood, Vector3) -> (), (any) -> ())
 	local fullSize = ball.Size.X
 	ball.Material = Enum.Material.SmoothPlastic
 
@@ -241,7 +241,7 @@ function BallLook.dress(ball: Part, colors: any): ((Mood) -> (), (any) -> ())
 	end
 	setSkin(colors)
 
-	local function update(mood: Mood)
+	local function update(mood: Mood, facing: Vector3)
 		local visible = ball.Transparency < 1
 		faceBoard.Enabled = visible
 		earsBoard.Enabled = visible
@@ -260,7 +260,7 @@ function BallLook.dress(ball: Part, colors: any): ((Mood) -> (), (any) -> ())
 		faceBoard.Size = UDim2.fromScale(diameter * CANVAS, diameter * CANVAS)
 		earsBoard.Size = faceBoard.Size
 		earsMarker.CFrame = CFrame.new(ball.Position + heading * 0.1 * scale)
-		faceMarker.CFrame = CFrame.new(ball.Position + Vector3.new(0, diameter / 2 + 0.1, 0) + heading * 0.22 * scale)
+		faceMarker.CFrame = CFrame.new(ball.Position + facing * (diameter / 2 + 0.1) + heading * 0.22 * scale)
 		face.lookToward(Vector2.new(heading.X, heading.Z))
 		face.setMood(mood)
 	end

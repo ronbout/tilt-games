@@ -12,7 +12,7 @@ the thing it's checking belongs in the game, not in the shared script.
 
 | Place in Studio | On disk | What it is |
 |---|---|---|
-| `ReplicatedStorage/Shared/Arcade` | `src/Shared/Arcade` | Shared: `TiltMath`, `LiftDetector`, `SpeedMeter`, `SkinCatalog`, `GameCatalog` |
+| `ReplicatedStorage/Shared/Arcade` | `src/Shared/Arcade` | Shared: `TiltMath`, `LiftDetector`, `SpeedMeter`, `SkinCatalog`, `GameCatalog`, `Hand` |
 | `ReplicatedStorage/Shared/Games/<Id>` | `src/Shared/Games/<Id>` | One game's scripts: `Info`, `Client`, and any others |
 | `ServerScriptService/Server` | `src/Server` | Shared, on the server: `ArcadeServer`, `PlayerData`, `Leaderboards` |
 | `ServerScriptService/Server/Games/<Id>` | `src/Server/Games` | That game's referee |
@@ -75,7 +75,11 @@ number you might tune in one file, `PaddleSettings`. Do the same in new games.
 
 The home screen makes a card for every game by itself.
 
-**Experiments:** `TossTest` and `JumpCourse`. Remove each once a real game replaces it.
+**Experiments:** `TossTest`, `JumpCourse` and `CupTest` (Ball in a Cup). Remove each once a real game replaces it.
+`CupTest` is laid out like a game, with its numbers in `CupSettings`, so it can move to `Shared/Games` as it is.
+
+`Hand` makes the hand that holds the paddle and the cup. For a camera that looks at the ball from the side, set
+`ball.facing` so its face turns that way.
 
 ## Rules for saved progress
 

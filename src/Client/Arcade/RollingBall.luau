@@ -51,7 +51,8 @@ function RollingBall.new(skin: any, position: Vector3): any
 		end
 	end)
 
-	local ball = { part = part, setSkin = setSkin }
+	-- facing: the side its face is on. Up, for cameras that look down on it
+	local ball = { part = part, setSkin = setSkin, facing = Vector3.yAxis }
 	local turn = 0 -- changes whenever pending animations and delays should be dropped
 	local tween: Tween? = nil
 
@@ -144,7 +145,7 @@ function RollingBall.new(skin: any, position: Vector3): any
 		return "happy"
 	end
 	RunService:BindToRenderStep(`BallLook{made}`, Enum.RenderPriority.Camera.Value + 2, function()
-		updateLook(ball.getMood())
+		updateLook(ball.getMood(), ball.facing)
 	end)
 
 	return ball
