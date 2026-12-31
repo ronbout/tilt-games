@@ -17,6 +17,9 @@ local FALL = 40 -- how far below the paddle a dropped ball is gone
 local NEXT_BALL_SECONDS = 0.9
 local CAMERA_FOV = 40
 local CAMERA_LEAN = 30 -- degrees from straight down, so the height of the ball shows
+-- For bounces from this high to this high, the camera eases further over the paddle, or the ball would leave the screen
+local HIGH_FROM, HIGH_TO = 45, 75
+local HIGH_LEAN, HIGH_BACK = 16, 1.3 -- the lean by then, and how many times further back
 local FLAT = Vector3.new(1, 0, 1)
 
 -- before, after: how many seconds either side of the bounce belong to it rather than to its neighbors
@@ -47,6 +50,7 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 
 	-- The ball
 	local position, velocity = CENTER, Vector3.zero
+	local cameraRise = 0 -- 0 to 1: how far the camera has moved for high bounces
 	local peak = 0 -- highest it has been since the last bounce
 	local missed = false -- it has dropped past the paddle
 	local hit: Hit? = nil
@@ -69,6 +73,10 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 			end
 		end,
 	}))
+
+	local function feel(name: string): number
+		return PaddleRules.feel(world, name)
+	end
 
 	local function pace(): number
 		return world.pace * (if mode == "climb" then PaddleRules.climbPace(bounces) else 1)
@@ -194,7 +202,7 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 	launch = function()
 		missed, hit, peak = false, nil, 0
 		position = CENTER + Vector3.new(0, radius, 0)
-		velocity = Vector3.new(0, math.sqrt(2 * GRAVITY * physics.startHeight), 0)
+		velocity = Vector3.new(0, math.sqrt(2 * GRAVITY * feel("startHeight")), 0)
 		ball.cancel()
 		ball.part.CFrame = CFrame.new(position)
 		ball.part.Transparency = 0
@@ -209,11 +217,11 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		if speed < physics.slowestLift then
 			return 0
 		end
-		return (1 + physics.bounciness) * physics.power * math.min(speed, physics.fullSpeed)
+		return (1 + feel("bounciness")) * feel("power") * math.min(speed, physics.fullSpeed)
 	end
 
 	local function normalOf(lean: Vector3): Vector3
-		return (Vector3.yAxis + lean * math.sin(math.rad(physics.maxLean))).Unit
+		return (Vector3.yAxis + lean * math.sin(math.rad(feel("maxLean")))).Unit
 	end
 
 	-- The speed a ball leaves the paddle with. Only the paddle decides the direction: however the ball was
@@ -222,8 +230,8 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		local normal = normalOf(lean)
 		local into = fall * normal.Y
 		local along = normal * into - Vector3.yAxis * fall
-		local out = normal * (physics.bounciness * into + boost(speed)) + along
-		local most = math.sqrt(2 * GRAVITY * physics.maxHeight)
+		local out = normal * (feel("bounciness") * into + boost(speed)) + along
+		local most = math.sqrt(2 * GRAVITY * feel("maxHeight"))
 		return if out.Y > most then out * (most / out.Y) else out
 	end
 
@@ -412,7 +420,7 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 	end)
 
 	-- Runs after the other cameras, and only while the paddle is out
-	RunService:BindToRenderStep("PaddleCamera", Enum.RenderPriority.Camera.Value + 3, function()
+	RunService:BindToRenderStep("PaddleCamera", Enum.RenderPriority.Camera.Value + 3, function(deltaTime: number)
 		local camera = workspace.CurrentCamera
 		if not scene or not camera then
 			return
@@ -421,7 +429,13 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		local halfTan = math.tan(math.rad(CAMERA_FOV / 2))
 		local aspect = screen.X / math.max(screen.Y, 1)
 		local distance = math.max(40 / halfTan, (RADIUS + 4) / (halfTan * aspect)) + 15
-		local lean = math.rad(CAMERA_LEAN)
+		local top = position.Y - CENTER.Y + math.max(velocity.Y, 0) ^ 2 / (2 * GRAVITY) -- where this bounce will peak
+		if state == "playing" and velocity.Y > 0 then
+			local wanted = math.clamp((top - HIGH_FROM) / (HIGH_TO - HIGH_FROM), 0, 1)
+			cameraRise += (wanted - cameraRise) * (1 - math.exp(-3 * deltaTime))
+		end
+		distance *= 1 + (HIGH_BACK - 1) * cameraRise
+		local lean = math.rad(CAMERA_LEAN + (HIGH_LEAN - CAMERA_LEAN) * cameraRise)
 		local target = CENTER + Vector3.new(0, 11, 1)
 		local eye = target + Vector3.new(0, math.cos(lean), math.sin(lean)) * distance
 		camera.CameraType = Enum.CameraType.Scriptable
@@ -465,6 +479,7 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		scene.setGround(world.grounds[played % #world.grounds + 1])
 		scene.move(CFrame.new(CENTER))
 		roundsPlayed += 1
+		cameraRise = 0
 
 		score, bounces, hits, streak, longest = 0, 0, 0, 0, 0
 		hearts = if mode == "bullseye" then bullseye.hearts else 1

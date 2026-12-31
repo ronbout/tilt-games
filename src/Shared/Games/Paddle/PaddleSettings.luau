@@ -10,6 +10,7 @@ local PaddleSettings = {}
 --   circle, smallest: radius of the Bullseye circle at the start, and as small as it gets
 --   freeBounces: bounces allowed outside the circle after it moves, to get the ball over there
 --   grounds: looks from PaddleScene. More than one takes turns, round by round.
+--   feel: anything in `physics` below that is different on this world
 --   stars: Bullseye scores for 1, 2 and 3 stars. Raising these can take stars away from players.
 PaddleSettings.worlds = {
 	{
@@ -52,11 +53,19 @@ PaddleSettings.worlds = {
 		smallest = 4,
 		freeBounces = 2,
 		grounds = { "grass", "sidewalk", "brick" },
+		-- A real ball on a real paddle: a small flick sends it 50 to 70 cm up. At this size, 75 studs is a meter.
+		feel = {
+			power = 25, -- matching the phone's own speed would be 21; a paddle's blade moves faster than the hand
+			bounciness = 0.8,
+			startHeight = 35,
+			maxHeight = 75,
+			maxLean = 5, -- higher bounces carry further sideways, so less lean is needed
+		},
 		stars = { 200, 800, 2000 },
 	},
 }
 
--- How the ball and paddle behave, on every world
+-- How the ball and paddle behave, unless a world's `feel` says otherwise
 PaddleSettings.physics = {
 	gravity = 60, -- studs/s^2, before a world's pace
 	bounciness = 0.75, -- 1 would bounce forever without a lift

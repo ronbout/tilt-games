@@ -59,7 +59,7 @@ local function onFinished(context: any, worldId: any, mode: any, score: any, cou
 	scratch.startedAt = nil -- each round counts once
 
 	local isBullseye = mode == "bullseye"
-	local most = if isBullseye then PaddleRules.mostPoints(count) else PaddleRules.mostMeters(count)
+	local most = if isBullseye then PaddleRules.mostPoints(count) else PaddleRules.mostMeters(world, count)
 	local fastest = if isBullseye then 1 else PaddleSettings.climb.fastest
 	if count > PaddleRules.mostBounces(world, seconds, fastest) or score > most then
 		return nil

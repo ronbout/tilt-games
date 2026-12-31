@@ -29,6 +29,11 @@ function PaddleRules.getStars(world: any, score: number?): number
 	return stars
 end
 
+-- A physics setting as it is on this world
+function PaddleRules.feel(world: any, name: string): number
+	return world.feel and world.feel[name] or physics[name]
+end
+
 ---------------------------------------------------------------- Bullseye
 
 -- 1 at the start, one more every few hits
@@ -103,8 +108,8 @@ function PaddleRules.landmarks(meters: number): (string?, any)
 	return passed, nil
 end
 
-function PaddleRules.mostMeters(bounces: number): number
-	return bounces * physics.maxHeight / climb.studsPerMeter
+function PaddleRules.mostMeters(world: any, bounces: number): number
+	return bounces * PaddleRules.feel(world, "maxHeight") / climb.studsPerMeter
 end
 
 ---------------------------------------------------------------- Fair play
