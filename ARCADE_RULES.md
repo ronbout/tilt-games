@@ -95,6 +95,12 @@ pieces meet. To add a track, add a file to `Worlds` and its name to `RollSetting
 - `RollSounds` has every recording the tracks use, and each world picks from it in `sounds`. Recordings differ a lot in
   loudness: measure a new one with an `AudioAnalyzer` and set its `volume` to match. Phone speakers barely play anything
   below about 300 Hz, so choose higher recordings or speed low ones up.
+- How loud a world's steady sounds are is in its `sounds`: `air`, and `rush` for the wind of going fast. Players found v75's
+  too much, so keep them low. The bumps are the sounds they love.
+- A barrier stands behind the start. A ball that's off the track anywhere for a second is put back (`offTrack`).
+- `effects.finale` is the big finish for views from behind. `effects.celebrate` is the one for the tray.
+- `TiltPicture` shows how to hold the phone: start tipped toward you, then tip forward. Any angle works, but not
+  everyone finds that one by themselves.
 - A game can set `ball.onHit` on a `RollingBall` to know what it touched and how hard.
 Its Race button adds a computer's ball on a wider track. `RollRival` only decides how that ball tilts: it gets the same
 pushes as the player, and the bumps are real physics. Its pace and its shoves are in `RollSettings.race`.
@@ -185,6 +191,8 @@ For a camera that looks at the ball from the side or from behind, set `ball.faci
 
 ## Rules for being understood
 
+- **Players read "marble", never "ball".** The code still says ball, and its names, saves and analytics stay that way.
+- **A button says what a tap will do, not how things are now:** "Go to Beach" while in Winter, "Hide ghost" while it shows.
 - Every game has a "How to play" page, in short plain sentences. It opens by itself before a player's first round.
 - Say what counts for the Top 10, and what doesn't, wherever the Top 10 is shown.
 

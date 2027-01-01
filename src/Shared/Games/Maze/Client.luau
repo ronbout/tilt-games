@@ -386,10 +386,10 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 
 	kit.setHelp({
 		"<b>Roll to the green hole</b>",
-		"Hold your phone flat with both hands and tilt it to roll the ball. Don't fall in the other holes!",
+		"Hold your phone flat with both hands and tilt it to roll the marble. Don't fall in the other holes!",
 		"",
 		"<b>Stars</b>",
-		"The clock starts when the ball leaves its pad. Faster finishes earn more stars, and stars unlock new balls.",
+		"The clock starts when the marble leaves its pad. Faster finishes earn more stars, and stars unlock new marbles.",
 		"",
 		"<b>Unlocking mazes</b>",
 		"Finish a maze to open the next one.",

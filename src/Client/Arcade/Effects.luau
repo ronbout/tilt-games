@@ -22,6 +22,17 @@ local CONFETTI = {
 	Color3.fromRGB(255, 90, 140),
 }
 
+-- For the finale, in studs from the ball: across, up, ahead. They fit a phone held upright, below the result
+local FIREWORKS = {
+	Vector3.new(-5, 5, 20),
+	Vector3.new(6, 7, 24),
+	Vector3.new(0, 8.5, 28),
+	Vector3.new(-7, 7, 26),
+	Vector3.new(5, 4.5, 20),
+	Vector3.new(0, 7.5, 22),
+}
+local FIREWORK_GAP = 0.35 -- seconds
+
 local Effects = {}
 
 local output = Instance.new("AudioDeviceOutput")
@@ -149,6 +160,75 @@ function Effects.celebrate(position: Vector3)
 	ripple(position, Color3.fromRGB(60, 220, 110), 2, 11, 0.7)
 	task.delay(0.15, ripple, position, Color3.fromRGB(255, 205, 70), 2, 15, 0.8)
 	confetti(position)
+end
+
+-- A burst of colored confetti. upward: true to shoot it up from the ground, after which it flutters down
+local function burst(position: Vector3, colors: { Color3 }, each: number, upward: boolean)
+	local holder = Instance.new("Part")
+	holder.Name = "Burst"
+	holder.Anchored = true
+	holder.CanCollide, holder.CanQuery, holder.CanTouch = false, false, false
+	holder.Transparency = 1
+	holder.Size = Vector3.one * 0.5
+	holder.Position = position
+	holder.Parent = workspace
+	local size = if upward then 0.9 else 1.5
+	for _, color in colors do
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Enabled = false
+		emitter.Color = ColorSequence.new(color)
+		emitter.LightEmission = if upward then 0.2 else 0.4
+		emitter.Lifetime = if upward then NumberRange.new(1.4, 2.4) else NumberRange.new(0.8, 1.3)
+		emitter.Speed = if upward then NumberRange.new(22, 40) else NumberRange.new(13, 19)
+		emitter.Drag = if upward then 1.6 else 2.2
+		emitter.Acceleration = Vector3.new(0, if upward then -20 else -7, 0)
+		emitter.EmissionDirection = Enum.NormalId.Top
+		emitter.SpreadAngle = if upward then Vector2.new(24, 24) else Vector2.new(180, 180)
+		emitter.Rotation = NumberRange.new(0, 360)
+		emitter.RotSpeed = NumberRange.new(-240, 240)
+		emitter.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, size),
+			NumberSequenceKeypoint.new(0.6, size * 0.8),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		emitter.Parent = holder
+		emitter:Emit(each)
+	end
+	Debris:AddItem(holder, 3)
+end
+
+-- The big one, for finishing a race seen from behind the ball: confetti from both sides of it, then fireworks over the
+-- track ahead. It goes along with the ball, which is still rolling.
+-- forward: the way the camera looks, along the ground. isOver: asked before each step, to stop if the player leaves
+function Effects.finale(part: BasePart, forward: Vector3, isOver: () -> boolean)
+	local right = forward:Cross(Vector3.yAxis)
+	local function around(across: number, up: number, ahead: number): Vector3
+		return part.Position + right * across + Vector3.new(0, up, 0) + forward * ahead
+	end
+	local function cannons()
+		for _, side in { -1, 1 } do
+			burst(around(side * 4.5, -1, 3), CONFETTI, 11, true)
+		end
+	end
+	local floor = around(0, -part.Size.Y / 2, 0)
+	play(win, 0)
+	ripple(floor, CONFETTI[2], 2, 11, 0.7)
+	task.delay(0.15, ripple, floor, CONFETTI[1], 2, 15, 0.8)
+	cannons()
+	task.spawn(function()
+		for index, spot in FIREWORKS do
+			task.wait(FIREWORK_GAP)
+			if isOver() then
+				return
+			end
+			burst(around(spot.X, spot.Y, spot.Z), { CONFETTI[(index - 1) % #CONFETTI + 1], CONFETTI[index % #CONFETTI + 1] }, 20, false)
+			Effects.chime(index * 2 - 1)
+			Effects.buzz()
+			if index == 3 then
+				cannons()
+			end
+		end
+	end)
 end
 
 return Effects

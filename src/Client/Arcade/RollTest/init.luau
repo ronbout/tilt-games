@@ -12,6 +12,7 @@ local RollSettings = require(script:WaitForChild("RollSettings")) :: any
 local RollSounds = require(script:WaitForChild("RollSounds")) :: any
 local RollTrack = require(script:WaitForChild("RollTrack")) :: any
 local RollWorld = require(script:WaitForChild("RollWorld")) :: any
+local TiltPicture = require(script:WaitForChild("TiltPicture")) :: any
 
 local FLAT = Vector3.new(1, 0, 1)
 local TILT_READ_FULL = 25 -- degrees at which tilt.read() gives its most
@@ -19,6 +20,9 @@ local SETTLE_SECONDS = 0.6 -- for the phone to steady after the tap on Go, befor
 local COUNT_SECONDS = 0.7 -- for each number before a race
 local FALLEN = 5 -- how far below the track a ball is lost
 local BESIDE_TRACK = 2.5 -- how far past a rail a ball is lost, where the ground is close
+local PAST_END = 2 -- how far behind the start or past the end a ball is lost
+local SUNK = 0.6 -- a ball this much lower than it would be on the track isn't on it
+local STRANDED_SECONDS = 1 -- how long a ball can be off the track, wherever it is, before it's put back
 local FALL_SECONDS = 0.8
 local BALL_RADIUS = 1.5
 local WORRY = 2 -- studs from an open edge at which the ball looks nervous
@@ -32,7 +36,8 @@ local BUMP_SPEED, HARD_BUMP = 2, 20 -- studs/s. Anything gentler is just touchin
 type Mode = "Alone" | "Race" | "Ghost"
 
 -- at: the spot on the track nearest the ball. side: which side it starts on. lean: its tilt, smoothed
-type Racer = { ball: any, at: number, side: number, lean: Vector3, down: boolean, mood: string, finishedAt: number? }
+-- offFor: seconds it has been off the track
+type Racer = { ball: any, at: number, side: number, lean: Vector3, down: boolean, mood: string, offFor: number, finishedAt: number? }
 
 local RollTest = {}
 
@@ -75,10 +80,12 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 	local watched = Vector3.zero -- where the view thinks the ball is
 	local startedAt: number? = nil
 	local falls = 0
+	local arrived = 0 -- how far the camera has come in after the finish, from 0 to 1
 	local halfway = false -- whether this roll has got that far
 	local closing = 0 -- how fast the balls were coming together, a moment ago
 	local touching = false
 	local rematchButton: TextButton
+	local getReady: () -> ()
 
 	local label = ui.newLabel("RollStatus", "", 20, Enum.Font.GothamBold, ui.gui)
 	label.Position = UDim2.fromOffset(12, 4)
@@ -92,15 +99,36 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 	gap.TextStrokeTransparency = 0.4
 	ui.onlyIn(gap, "rollPlay")
 
+	-- Every button says what a tap will do, not how things are now
 	local ghostSwitch
-	ghostSwitch = ui.newButton("GhostSwitch", "Ghost: on", ui.gui, function()
+	ghostSwitch = ui.newButton("GhostSwitch", "Hide ghost", ui.gui, function()
 		showGhost = not showGhost
-		ghostSwitch.Text = if showGhost then "Ghost: on" else "Ghost: off"
+		ghostSwitch.Text = if showGhost then "Hide ghost" else "Show ghost"
 	end)
 	ghostSwitch.AnchorPoint = Vector2.new(1, 0)
 	ghostSwitch.Position = UDim2.new(1, -12, 0, 90)
 	ghostSwitch.Size = UDim2.fromOffset(104, 40)
 	ui.onlyIn(ghostSwitch)
+
+	local function nextTrack(): number
+		return choice % #RollSettings.tracks + 1
+	end
+	local trackButton
+	trackButton = ui.newButton("RollTrackButton", `Go to {RollSettings.tracks[nextTrack()]}`, ui.gui, function()
+		if state == "ready" then
+			choice = nextTrack()
+			trackButton.Text = `Go to {RollSettings.tracks[nextTrack()]}`
+			getReady()
+		end
+	end)
+	trackButton.AnchorPoint = Vector2.new(0.5, 1)
+	trackButton.Position = UDim2.new(0.5, 0, 1, -70)
+	trackButton.Size = UDim2.fromOffset(180, 44)
+	ui.onlyIn(trackButton, "rollReady")
+
+	local picture = TiltPicture.new(ui)
+	picture.Position = UDim2.fromScale(0.5, 0.4)
+	ui.onlyIn(picture, "rollReady")
 
 	-- The recording of the best run on the chosen track, or nil
 	local function bestRun(): any
@@ -114,7 +142,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 	end
 
 	local function newRacer(ball: any, side: number): Racer
-		local racer: Racer = { ball = ball, at = 1, side = side, lean = Vector3.zero, down = false, mood = "happy", finishedAt = nil }
+		local racer: Racer = { ball = ball, at = 1, side = side, lean = Vector3.zero, down = false, mood = "happy", offFor = 0, finishedAt = nil }
 		function ball.getMood(): string
 			return racer.mood
 		end
@@ -128,7 +156,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 	end
 
 	local function appear(racer: Racer, index: number, onReady: () -> ())
-		racer.at, racer.lean, racer.mood = index, Vector3.zero, "happy"
+		racer.at, racer.lean, racer.mood, racer.offFor = index, Vector3.zero, "happy", 0
 		local spot = spots[index].frame * Vector3.new(if racing then racer.side * BESIDE else 0, 0, 0)
 		racer.ball.popUp(spot, onReady, spot.Y)
 	end
@@ -167,10 +195,10 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		track = built
 	end
 
-	local function getReady()
+	function getReady()
 		round += 1
 		state = "ready"
-		startedAt, falls, halfway = nil, 0, false
+		startedAt, falls, halfway, arrived = nil, 0, false, 0
 		chased, recorder, jumped, along, furthest = nil, nil, false, 0, 0
 		gap.Text = ""
 		ghost.hide()
@@ -184,8 +212,8 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		(me :: Racer).at = START_SPOT
 		lookAt(START_SPOT)
 		local best = bestRun()
-		local last = if best then string.format("Tap Ghost to race your %.1f seconds.", best.seconds) else "Then tap Alone, Race or Ghost."
-		label.Text = `Hold your phone however is comfortable.\nThat will be straight ahead.\n{last}`
+		local last = if best then string.format("Tap Ghost to race your %.1f seconds.", best.seconds) else "Ready? Tap Alone, Race or Ghost."
+		label.Text = `{RollSettings.tracks[choice]}\n{last}`
 		ui.setMode("rollReady")
 	end
 
@@ -282,6 +310,11 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		kit.showTray(true)
 	end
 
+	-- The spot a fallen ball comes back to
+	local function safeSpot(racer: Racer): number
+		return math.max(spots[racer.at].safe, START_SPOT) -- clear of the barrier behind the start
+	end
+
 	local function fall(racer: Racer)
 		racer.down = true
 		racer.mood = "shocked"
@@ -296,9 +329,9 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 			if isMe then
 				state = "popping"
 				jumped = true
-				lookAt(spots[racer.at].safe)
+				lookAt(safeSpot(racer))
 			end
-			appear(racer, spots[racer.at].safe, function()
+			appear(racer, safeSpot(racer), function()
 				racer.down = false
 				if isMe then
 					state = "rolling"
@@ -357,7 +390,10 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		rematchButton.Visible = not racing and bestRun() ~= nil
 		effects.buzz()
 		if mine.mood == "cheering" then
-			effects.celebrate(spots[finish].frame.Position)
+			local this = round
+			effects.finale(mine.ball.part, looking, function(): boolean
+				return round ~= this
+			end)
 		end
 		label.Text = string.format("%s\n%.1f seconds, %s", title, seconds, fell)
 		ui.setMode("rollWon")
@@ -422,11 +458,21 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		racer.ball.push(forward * -racer.lean.Z * drive.forward + right * racer.lean.X * drive.sideways, drive.drag)
 	end
 
-	local function offTrack(racer: Racer): boolean
+	-- Whether a ball has to be put back. Also sets its mood
+	local function offTrack(racer: Racer, deltaTime: number): boolean
 		local spot = spots[racer.at]
 		local offset = spot.frame:PointToObjectSpace(racer.ball.part.Position)
 		racer.mood = if spot.open and math.abs(offset.X) > spot.width / 2 - WORRY then "worried" else "happy"
-		return offset.Y < -FALLEN or (not spot.open and math.abs(offset.X) > spot.width / 2 + BESIDE_TRACK)
+		local past = math.abs(offset.X) - spot.width / 2 -- studs past the track's edge
+		if offset.Y < -FALLEN or (not spot.open and past > BESIDE_TRACK) then
+			return true
+		elseif (racer.at == 1 and offset.Z > PAST_END) or (racer.at == #spots and offset.Z < -SPOT_GAP - PAST_END) then
+			return true
+		end
+		-- Anywhere else, such as on the bank by a bridge, it gets a moment to fall further or bounce back
+		local isOff = offset.Y < BALL_RADIUS - SUNK or past > BALL_RADIUS
+		racer.offFor = if isOff then racer.offFor + deltaTime else 0
+		return racer.offFor > STRANDED_SECONDS
 	end
 
 	local function moveRival(other: Racer, mine: Racer, deltaTime: number)
@@ -447,7 +493,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 			os.clock()
 		)
 		roll(other, wanted, directionAt(other.at), deltaTime)
-		if offTrack(other) then
+		if offTrack(other, deltaTime) then
 			fall(other)
 		elseif other.at >= finish then
 			other.finishedAt = os.clock()
@@ -521,7 +567,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 			label.Text = string.format("%.1f", os.clock() - startedAt)
 		end
 
-		if offTrack(mine) then
+		if offTrack(mine, deltaTime) then
 			fall(mine)
 		elseif mine.at >= finish then
 			win()
@@ -554,12 +600,21 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 			back += race.viewBack
 			up += race.viewUp
 		end
+		local ahead = seen.ahead
+		if state == "won" then
+			local closer = RollSettings.finishView
+			arrived = math.min(arrived + deltaTime / closer.seconds, 1)
+			local eased = arrived * arrived * (3 - 2 * arrived)
+			back += (closer.back - back) * eased
+			up += (closer.up - up) * eased
+			ahead += (closer.ahead - ahead) * eased
+		end
 		-- What's ahead is lower on a slope, so look at the track there and not straight out
-		local drop = spots[math.min(at + math.round(seen.ahead / SPOT_GAP), #spots)].frame.Y - spots[at].frame.Y
+		local drop = spots[math.min(at + math.round(ahead / SPOT_GAP), #spots)].frame.Y - spots[at].frame.Y
 		local eye = watched - looking * back + Vector3.new(0, up, 0)
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.FieldOfView = seen.fov
-		camera.CFrame = CFrame.lookAt(eye, watched + looking * seen.ahead + Vector3.new(0, drop, 0))
+		camera.CFrame = CFrame.lookAt(eye, watched + looking * ahead + Vector3.new(0, drop, 0))
 		if world then
 			world.update(deltaTime, watched, camera.CFrame)
 			sounds.update(mine.ball, true, at, spots[at], deltaTime)
@@ -583,19 +638,8 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		close()
 		kit.back()
 	end
-	local readyBar, readyButtons
-	readyBar, readyButtons = ui.newBar("RollReadyBar", {
+	local readyBar = ui.newBar("RollReadyBar", {
 		{ "Menu", leave },
-		{
-			RollSettings.tracks[choice],
-			function()
-				if state == "ready" then
-					choice = choice % #RollSettings.tracks + 1
-					readyButtons[2].Text = RollSettings.tracks[choice]
-					getReady()
-				end
-			end,
-		},
 		{
 			"Alone",
 			function()
@@ -616,15 +660,18 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		},
 	})
 	ui.onlyIn(readyBar, "rollReady")
+	local function nextView(): any
+		local views = RollSettings.views
+		return views[table.find(views, view) :: number % #views + 1]
+	end
 	local bar, buttons
 	bar, buttons = ui.newBar("RollBar", {
 		{ "Menu", leave },
 		{
-			view.name,
+			nextView().button,
 			function()
-				local views = RollSettings.views
-				view = views[table.find(views, view) :: number % #views + 1]
-				buttons[2].Text = view.name
+				view = nextView()
+				buttons[2].Text = nextView().button
 			end,
 		},
 		{

@@ -353,7 +353,7 @@ function ArcadeUI.setPage(page: string, hintText: string)
 end
 
 local calibrateRow = ArcadeUI.newMenuRow("CalibrateRow", 101, 32)
-local calibrateButton = newButton("Calibrate", "Ball rolling the wrong way? Calibrate", calibrateRow, function()
+local calibrateButton = newButton("Calibrate", "Marble rolling the wrong way? Calibrate", calibrateRow, function()
 	ArcadeUI.onCalibrate()
 end)
 calibrateButton.Size = UDim2.fromScale(1, 1)
@@ -542,7 +542,7 @@ local function newPanel(name: string, titleText: string, height: number): (Frame
 end
 
 local SKIN_COLUMNS = 3
-local skinsPanel = newPanel("SkinsPanel", "Pick your ball", 412)
+local skinsPanel = newPanel("SkinsPanel", "Pick your marble", 412)
 onlyIn(skinsPanel, "skins")
 local skinsDetail = newLabel("Detail", "", 14, Enum.Font.GothamMedium, skinsPanel)
 skinsDetail.Position = UDim2.fromOffset(12, 44)
@@ -643,7 +643,7 @@ function ArcadeUI.showSkins(stars: number, maxStars: number, selected: string)
 				else `{skin.name}\nNeeds ★ {skin.stars}`
 		end
 	end
-	skinsDetail.Text = `★ {stars} / {maxStars}   {unlockedCount} of {total} balls unlocked`
+	skinsDetail.Text = `★ {stars} / {maxStars}   {unlockedCount} of {total} marbles unlocked`
 	if not ArcadeUI.isShowing("skins") then
 		showPack(SkinCatalog.packOf(selected))
 	end

@@ -175,6 +175,7 @@ end
 function RollSounds.open(world: any, sea: number?, lineEvery: number): any
 	local voices: { [any]: any } = {}
 	local rush, setRush = RollSounds.newSound("wind", Effects.output, nil, true)
+	local loudest = world.sounds.rush
 	setRush(0)
 	rush.PlaybackSpeed = 1.5
 	rush:Play()
@@ -188,7 +189,7 @@ function RollSounds.open(world: any, sea: number?, lineEvery: number): any
 			end
 			voice.update(at, spot, deltaTime)
 			if mine then
-				setRush(math.clamp(ball.part.AssemblyLinearVelocity.Magnitude / FAST, 0, 1) ^ 2)
+				setRush(math.clamp(ball.part.AssemblyLinearVelocity.Magnitude / FAST, 0, 1) ^ 2 * loudest)
 			end
 		end,
 		close = function()

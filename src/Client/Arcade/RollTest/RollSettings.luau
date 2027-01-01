@@ -15,10 +15,13 @@ RollSettings.drive = {
 -- The views, in the order the button goes through them.
 --   back, up: where the camera is from the ball. ahead: how far in front of the ball it looks
 --   showBall: false when looking out from the ball itself
+--   button: what the button says when a tap goes to this view
 RollSettings.views = {
-	{ name = "Behind", back = 17, up = 10, ahead = 12, fov = 68, showBall = true },
-	{ name = "Ball's eye", back = 0, up = 1.6, ahead = 14, fov = 75, showBall = false },
+	{ name = "Behind", button = "Ride behind", back = 17, up = 10, ahead = 12, fov = 68, showBall = true },
+	{ name = "Inside", button = "Ride inside", back = 0, up = 1.6, ahead = 14, fov = 75, showBall = false },
 }
+-- After the finish the camera comes in closer and looks up a little, to fit the fireworks in
+RollSettings.finishView = { back = 13, up = 7, ahead = 14, seconds = 1.2 }
 RollSettings.turnSpeed = 3.5 -- how quickly the view swings round a bend. Lower is calmer but shows less of what's coming
 RollSettings.seeAhead = 12 -- how far up the track the view starts to turn for a bend
 

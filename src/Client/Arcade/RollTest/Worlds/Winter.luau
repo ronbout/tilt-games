@@ -62,14 +62,16 @@ local Winter = {
 		banner = { rgb(196, 40, 48), Material.Fabric },
 	},
 
-	-- What it sounds like, from RollSounds. ground: for landing on. air: always there
+	-- What it sounds like, from RollSounds. ground: for landing on
+	-- air: always there, each { what, how loud from 0 to 1 }. rush: how loud the wind of going fast gets, from 0 to 1
 	sounds = {
 		floor = "snow",
 		openFloor = "planks",
 		openJoint = "wood",
 		rail = "wood",
 		ground = "soft",
-		air = { "trees", "wind" },
+		air = { { "trees", 0.6 }, { "wind", 0.5 } },
+		rush = 0.6,
 	},
 
 	light = {

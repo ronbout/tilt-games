@@ -85,7 +85,8 @@ local Beach = {
 		openJoint = "wood",
 		rail = "stone",
 		ground = "stone",
-		air = { "surf" },
+		air = { { "surf", 0.8 } },
+		rush = 0.75,
 	},
 
 	light = {

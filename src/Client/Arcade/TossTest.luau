@@ -236,7 +236,7 @@ function TossTest.new(kit: any): { open: () -> () }
 				falseLifts += 1
 			end
 		end
-		guide("Now tilt around", "Steer an imaginary ball for a few seconds, like in the mazes.\n\nDon't lift this time.")
+		guide("Now tilt around", "Steer an imaginary marble for a few seconds, like in the mazes.\n\nDon't lift this time.")
 		task.wait(WOBBLE_SECONDS)
 		if visit ~= now then
 			return
@@ -262,7 +262,7 @@ function TossTest.new(kit: any): { open: () -> () }
 
 	ui.onlyIn(ui.newBar("TossGuideBar", { { "Menu", leave } }), "tossGuide")
 	ui.onlyIn(
-		ui.newBar("TossNumbersBar", { { "Menu", leave }, { "Redo", measure }, { "Toss the ball", play } }),
+		ui.newBar("TossNumbersBar", { { "Menu", leave }, { "Redo", measure }, { "Toss the marble", play } }),
 		"tossNumbers"
 	)
 	ui.onlyIn(

@@ -387,8 +387,9 @@ function RollWorld.open(world: any, spots: { any }): any
 		weather = box
 	end
 
-	for _, name in world.sounds.air do
-		local player = RollSounds.newSound(name, folder, nil, true)
+	for _, sound in world.sounds.air do
+		local player, setLoudness = RollSounds.newSound(sound[1], folder, nil, true)
+		setLoudness(sound[2])
 		local full = player.Volume
 		player.Volume = 0
 		player:Play()

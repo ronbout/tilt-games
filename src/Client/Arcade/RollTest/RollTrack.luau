@@ -8,6 +8,7 @@ local RollSettings = require(script.Parent:WaitForChild("RollSettings")) :: any
 
 local THICK = 2
 local RAIL_HIGH, RAIL_THICK = 1.5, 1
+local BARRIER_HIGH = 3 -- as high as the ball, so that it can't hop over
 local BEND_STEP = 5 -- degrees
 local SLOPE_STEP = 2.5 -- degrees
 local SLOPE_PIECE = 3 -- studs
@@ -132,6 +133,24 @@ function RollTrack.build(world: any, wider: number): (Folder, { Spot }, number)
 		end
 	end
 
+	-- The wall behind the start. frame: on the surface, at the track's edge
+	local function newBarrier(frame: CFrame, wide: number)
+		local size = Vector3.new(wide, BARRIER_HIGH + THICK, RAIL_THICK)
+		local wall = frame * CFrame.new(0, 0, RAIL_THICK / 2)
+		local box = newPart(folder, "Rail", size, wall * CFrame.new(0, (BARRIER_HIGH - THICK) / 2, 0), look.rail, true)
+		if look.logs then
+			box.Transparency = 1
+			local across = wall * CFrame.Angles(0, math.pi / 2, 0)
+			for _, height in { 0.5, 2 } do
+				newLog(folder, 1.8, wide, across * CFrame.new(0, height, 0), look.rail)
+			end
+			newLog(folder, 1.5, wide, across * CFrame.new(0, 2.6, 0), look.railTop)
+		else
+			local cap = wall * CFrame.new(0, BARRIER_HIGH, 0)
+			newPart(folder, "RailTop", Vector3.new(wide + 0.5, 0.3, RAIL_THICK + 0.5), cap, look.railTop, false)
+		end
+	end
+
 	-- Lays one flat piece and moves to its far end. extra: how much longer it is at each end, to fill a bend's outside
 	local function lay(section: any, length: number, extra: number)
 		local frame, width = facing(), section.width + wider
@@ -161,6 +180,7 @@ function RollTrack.build(world: any, wider: number): (Folder, { Spot }, number)
 		position = frame * Vector3.new(0, 0, -length)
 	end
 
+	newBarrier(facing(), world.sections[1].width + wider + RAIL_THICK * 2)
 	for _, section in world.sections do
 		if section.safe then
 			safe = #spots + 1
