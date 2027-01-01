@@ -22,6 +22,22 @@ RollSettings.views = {
 RollSettings.turnSpeed = 3.5 -- how quickly the view swings round a bend. Lower is calmer but shows less of what's coming
 RollSettings.seeAhead = 12 -- how far up the track the view starts to turn for a bend
 
+-- Racing a computer's ball. It gets the same pushes as the player, and the bumps are real.
+RollSettings.race = {
+	wider = 6, -- how much wider the whole track is than when rolling alone
+	viewBack = 7, -- how much further back and up the view is, to fit both balls
+	viewUp = 3,
+	-- It runs at the player's pace, to stay beside them, until the last stretch. Then it goes for the line.
+	sprint = 42, -- studs/s it goes for the line at. Careful driving is about 24, and flat out on a slope is about 50
+	sprintFrom = 190, -- studs before the end of the track
+	keepClose = 0.6, -- how much it waits for the player when ahead, and hurries when behind. 0 never does
+	slowest = 17,
+	fastest = 42,
+	cornering = 24, -- how hard it takes bends, studs/s^2
+	shoveEvery = 2.6, -- seconds between shoves, when it's beside the player. In between it pulls away
+	shoveFor = 1.1, -- how many of those seconds it spends coming in. 0 never shoves
+}
+
 -- The track, from the start. Bends have to be flat and follow a flat straight, so that the ball never meets a bump.
 --   ahead: how long a straight is. down: how many degrees it slopes
 --   turn: degrees of bend, where left is negative. radius: how wide the bend is

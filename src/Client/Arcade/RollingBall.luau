@@ -17,7 +17,8 @@ RollingBall.DIAMETER = DIAMETER
 
 local made = 0
 
-function RollingBall.new(skin: any, position: Vector3): any
+-- quiet: its bumps don't buzz the phone. For balls that aren't the player's
+function RollingBall.new(skin: any, position: Vector3, quiet: boolean?): any
 	made += 1
 	local part = Instance.new("Part")
 	part.Name = "Ball"
@@ -44,7 +45,7 @@ function RollingBall.new(skin: any, position: Vector3): any
 	part:BindToCollisionSummaries(function(summaries: { any })
 		for _, hit in summaries do
 			local speed = math.abs(hit.RelativeVelocity:Dot(hit.Normal))
-			if math.abs(hit.Normal.Y) < 0.5 and speed > BUZZ_MIN_SPEED and os.clock() - lastBuzz > 0.1 then
+			if not quiet and math.abs(hit.Normal.Y) < 0.5 and speed > BUZZ_MIN_SPEED and os.clock() - lastBuzz > 0.1 then
 				lastBuzz = os.clock()
 				Effects.buzz()
 			end

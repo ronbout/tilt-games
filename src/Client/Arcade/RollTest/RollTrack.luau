@@ -21,8 +21,9 @@ local WHITE = Color3.new(1, 1, 1)
 local POST = Color3.fromRGB(232, 62, 90)
 local FINISH = Color3.fromRGB(60, 235, 130)
 
--- One spot on the middle line. frame: on the surface, with -Z pointing along the track. safe: the spot to come back to
-export type Spot = { frame: CFrame, width: number, open: boolean, safe: number }
+-- One spot on the middle line. frame: on the surface, with -Z pointing along the track. along: studs from the start
+-- safe: the spot to come back to
+export type Spot = { frame: CFrame, along: number, width: number, open: boolean, safe: number }
 
 local RollTrack = {}
 
@@ -80,14 +81,16 @@ local function buildScenery(folder: Folder, spots: { Spot })
 	end
 end
 
+-- wider: added to the width everywhere
 -- Returns the folder, the spots from start to end, and which spot the finish line is at
-function RollTrack.build(settings: any): (Folder, { Spot }, number)
+function RollTrack.build(settings: any, wider: number): (Folder, { Spot }, number)
 	local folder = Instance.new("Folder")
 	folder.Name = "RollTrack"
 
 	local spots: { Spot } = {}
 	local position, heading, slope = START, 0, 0 -- studs, degrees to the right, degrees down
 	local safe = 1
+	local laid = 0 -- studs so far
 
 	local function facing(): CFrame
 		return CFrame.new(position) * CFrame.Angles(0, math.rad(-heading), 0) * CFrame.Angles(math.rad(-slope), 0, 0)
@@ -95,7 +98,7 @@ function RollTrack.build(settings: any): (Folder, { Spot }, number)
 
 	-- Lays one flat piece and moves to its far end. extra: how much longer it is at each end, to fill a bend's outside
 	local function lay(section: any, length: number, extra: number)
-		local frame, width = facing(), section.width
+		local frame, width = facing(), section.width + wider
 		local open = section.rails ~= "both"
 		local long = length + extra * 2
 		local middle = frame * CFrame.new(0, 0, -length / 2)
@@ -111,8 +114,15 @@ function RollTrack.build(settings: any): (Folder, { Spot }, number)
 			end
 		end
 		for along = 0, length - 0.01, SAMPLE_GAP do
-			table.insert(spots, { frame = frame * CFrame.new(0, 0, -along), width = width, open = open, safe = safe })
+			table.insert(spots, {
+				frame = frame * CFrame.new(0, 0, -along),
+				along = laid + along,
+				width = width,
+				open = open,
+				safe = safe,
+			})
 		end
+		laid += length
 		position = frame * Vector3.new(0, 0, -length)
 	end
 
@@ -127,7 +137,7 @@ function RollTrack.build(settings: any): (Folder, { Spot }, number)
 			local half = math.rad(math.abs(step)) / 2
 			for _ = 1, pieces do
 				heading += step / 2
-				lay(section, 2 * section.radius * math.sin(half), (section.width / 2 + RAIL_THICK) * math.tan(half))
+				lay(section, 2 * section.radius * math.sin(half), ((section.width + wider) / 2 + RAIL_THICK) * math.tan(half))
 				heading += step / 2
 			end
 		else
@@ -140,7 +150,7 @@ function RollTrack.build(settings: any): (Folder, { Spot }, number)
 			local frame = facing()
 			lay(section, section.ahead - pieces * SLOPE_PIECE, 0)
 			for _, post in section.posts or {} do
-				local base = frame * Vector3.new(post[2] * section.width / 2, 0, -post[1] * section.ahead)
+				local base = frame * Vector3.new(post[2] * (section.width + wider) / 2, 0, -post[1] * section.ahead)
 				newRod(folder, "Post", 2.2, base, 5, POST, true)
 				newRod(folder, "PostStripe", 2.3, base + Vector3.new(0, 2.6, 0), 1, WHITE, false)
 			end

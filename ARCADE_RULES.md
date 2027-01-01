@@ -86,6 +86,8 @@ The home screen makes a card for every game by itself.
 `RollTest` rolls down a track seen from behind the ball. `RollSettings` has the track as a list of straights and bends,
 plus the drive and the views; `RollTrack` builds it. Keep bends flat and change slope only on straights, or the ball
 hits small steps where the pieces meet.
+Its Race button adds a computer's ball on a wider track. `RollRival` only decides how that ball tilts: it gets the same
+pushes as the player, and the bumps are real physics. Its pace and its shoves are in `RollSettings.race`.
 
 For a camera that looks at the ball from the side or from behind, set `ball.facing` toward the camera so its face shows.
 `ball.popUp` takes the floor's height for games that aren't in the tray.

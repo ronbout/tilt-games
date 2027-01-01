@@ -43,6 +43,7 @@ PhoneSetup.setSaved(profile.calibrations)
 
 local skin = SkinCatalog.get(profile.skin) or SkinCatalog.default
 local balls: { any } = {}
+local rivals: { any } = {}
 ArcadeUI.setSkin(skin)
 
 local function stars(): number
@@ -213,9 +214,29 @@ local labKit = {
 		table.insert(balls, ball)
 		return ball
 	end,
+	-- A computer's ball, which doesn't change with the player's skin
+	newRival = function(position: Vector3): any
+		local ball = RollingBall.new(SkinCatalog.default, position, true)
+		table.insert(rivals, ball)
+		return ball
+	end,
+	-- Any skin but the player's, for a rival to wear
+	otherSkin = function(): any
+		local others = {}
+		for _, pack in SkinCatalog.packs do
+			for _, other in pack.skins do
+				if other.id ~= skin.id then
+					table.insert(others, other)
+				end
+			end
+		end
+		return others[math.random(#others)]
+	end,
 	hideBalls = function()
-		for _, ball in balls do
-			ball.hide()
+		for _, list in { balls, rivals } do
+			for _, ball in list do
+				ball.hide()
+			end
 		end
 	end,
 	back = function()
