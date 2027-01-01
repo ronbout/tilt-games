@@ -38,36 +38,26 @@ RollSettings.race = {
 	shoveFor = 1.1, -- how many of those seconds it spends coming in. 0 never shoves
 }
 
--- The track, from the start. Bends have to be flat and follow a flat straight, so that the ball never meets a bump.
---   ahead: how long a straight is. down: how many degrees it slopes
---   turn: degrees of bend, where left is negative. radius: how wide the bend is
---   rails: "both", "outside" (bends only) or nil for open edges
---   posts: things to dodge, each { how far along from 0 to 1, how far across from -1 to 1 }
---   safe: a fallen ball comes back to the start of the last one of these
-RollSettings.track = {
-	{ ahead = 18, width = 14, rails = "both", safe = true },
-	{ ahead = 85, down = 5, width = 14, rails = "both" },
-	{ ahead = 12, width = 14, rails = "both" },
-	{ turn = 60, radius = 46, width = 14, rails = "both" },
-	{ ahead = 12, width = 14, rails = "both", safe = true },
-	{ ahead = 65, down = 4, width = 14 },
-	{ ahead = 12, width = 14 },
-	{ turn = -90, radius = 46, width = 14, rails = "outside" },
-	{
-		ahead = 90,
-		width = 16,
-		rails = "both",
-		safe = true,
-		posts = { { 0.25, -0.45 }, { 0.45, 0.4 }, { 0.65, -0.1 }, { 0.85, 0.55 }, { 0.85, -0.55 } },
-	},
-	{ turn = 50, radius = 40, width = 13, safe = true },
-	{ turn = -50, radius = 40, width = 13 },
-	{ ahead = 10, width = 13, safe = true },
-	{ ahead = 45, width = 7 },
-	{ ahead = 10, width = 14, rails = "both", safe = true },
-	{ ahead = 95, down = 9, width = 14, rails = "both" },
-	{ ahead = 60, width = 14, rails = "both" },
-} :: { any }
 RollSettings.finishBefore = 40 -- how far from the very end the finish line is
+
+-- Things on the track to dodge. Each has a simple solid shape inside it, so bumps are fair, and a model from
+-- ReplicatedStorage.Assets.Roll around it.
+--   across: how wide the solid part is, for round things. box: its width and its length along the track, for the rest
+--   turn: degrees to turn the model so that it looks right from behind
+RollSettings.obstacles = {
+	Snowman = { across = 3.4, scale = 0.85 },
+	Stump = { across = 3.2 },
+	Boulder = { across = 4 },
+	Bench = { box = Vector2.new(2.4, 6.6), turn = 90 },
+	TrashCan = { across = 2.4 },
+	Hydrant = { across = 1.8 },
+	IceCreamCart = { box = Vector2.new(3.4, 4.6) },
+	Bicycle = { box = Vector2.new(1.4, 6.4) },
+	SurfRack = { box = Vector2.new(2.6, 5.4), turn = 90, scale = 0.75 },
+	Umbrella = { across = 0.9 },
+}
+
+-- Each is a file in Worlds
+RollSettings.tracks = { "Winter", "Beach" }
 
 return RollSettings

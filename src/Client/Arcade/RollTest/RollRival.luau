@@ -43,7 +43,7 @@ function RollRival.think(settings: any, spots: { any }, posts: { Vector3 }, riva
 	end
 	for _, post in posts do
 		local at = spot.frame:PointToObjectSpace(post)
-		if at.Z < 1 and at.Z > -24 and math.abs(at.X - goal) < POST_ROOM and math.abs(at.Y) < 8 then
+		if at.Z < 4 and at.Z > -24 and math.abs(at.X - goal) < POST_ROOM and math.abs(at.Y) < 8 then
 			goal = at.X + (if place.X > at.X then POST_ROOM else -POST_ROOM)
 			break
 		end

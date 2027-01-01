@@ -7,12 +7,14 @@ local RunService = game:GetService("RunService")
 local RollRival = require(script:WaitForChild("RollRival")) :: any
 local RollSettings = require(script:WaitForChild("RollSettings")) :: any
 local RollTrack = require(script:WaitForChild("RollTrack")) :: any
+local RollWorld = require(script:WaitForChild("RollWorld")) :: any
 
 local FLAT = Vector3.new(1, 0, 1)
 local TILT_READ_FULL = 25 -- degrees at which tilt.read() gives its most
 local SETTLE_SECONDS = 0.6 -- for the phone to steady after the tap on Go, before that angle becomes "straight"
 local COUNT_SECONDS = 0.7 -- for each number before a race
 local FALLEN = 5 -- how far below the track a ball is lost
+local BESIDE_TRACK = 2.5 -- how far past a rail a ball is lost, where the ground is close
 local FALL_SECONDS = 0.8
 local BALL_RADIUS = 1.5
 local WORRY = 2 -- studs from an open edge at which the ball looks nervous
@@ -37,6 +39,9 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 	local racing = false
 	local track: Folder? = nil
 	local trackIsWide = false
+	local choice = 1 -- which of RollSettings.tracks
+	local world: any = nil -- the place round the track
+	local worldChoice = 0
 	local spots: { any } = {}
 	local posts: { Vector3 } = {}
 	local finish = 0
@@ -82,14 +87,25 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 
 	local function buildTrack()
 		if track then
-			if trackIsWide == racing then
+			if trackIsWide == racing and worldChoice == choice then
 				return
 			end
 			track:Destroy()
 		end
 		trackIsWide = racing
 		local built
-		built, spots, finish = RollTrack.build(RollSettings, if racing then race.wider else 0)
+		local place = require(script.Worlds:WaitForChild(RollSettings.tracks[choice])) :: any
+		if worldChoice ~= choice then
+			if world then
+				world.close()
+			end
+			-- The place fits the wider track, and stays the same for both
+			local wide, wideSpots = RollTrack.build(place, race.wider)
+			wide:Destroy()
+			world = RollWorld.open(place, wideSpots)
+			worldChoice = choice
+		end
+		built, spots, finish = RollTrack.build(place, if racing then race.wider else 0)
 		posts = {}
 		for _, part in built:GetChildren() do
 			if part.Name == "Post" then
@@ -190,6 +206,10 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 			track:Destroy()
 			track = nil
 		end
+		if world then
+			world.close()
+			world, worldChoice = nil, 0
+		end
 		kit.showTray(true)
 	end
 
@@ -268,7 +288,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		local spot = spots[racer.at]
 		local offset = spot.frame:PointToObjectSpace(racer.ball.part.Position)
 		racer.mood = if spot.open and math.abs(offset.X) > spot.width / 2 - WORRY then "worried" else "happy"
-		return offset.Y < -FALLEN
+		return offset.Y < -FALLEN or (not spot.open and math.abs(offset.X) > spot.width / 2 + BESIDE_TRACK)
 	end
 
 	local function moveRival(other: Racer, mine: Racer, deltaTime: number)
@@ -393,6 +413,9 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.FieldOfView = seen.fov
 		camera.CFrame = CFrame.lookAt(eye, watched + looking * seen.ahead + Vector3.new(0, drop, 0))
+		if world then
+			world.update(deltaTime, watched, camera.CFrame)
+		end
 		mine.ball.facing = (eye - part.Position).Unit
 		if rival then
 			rival.ball.facing = (eye - rival.ball.part.Position).Unit
@@ -403,8 +426,19 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		close()
 		kit.back()
 	end
-	local readyButtons = {
+	local readyBar, readyButtons
+	readyBar, readyButtons = ui.newBar("RollReadyBar", {
 		{ "Menu", leave },
+		{
+			RollSettings.tracks[choice],
+			function()
+				if state == "ready" then
+					choice = choice % #RollSettings.tracks + 1
+					readyButtons[2].Text = RollSettings.tracks[choice]
+					getReady()
+				end
+			end,
+		},
 		{
 			"Alone",
 			function()
@@ -417,8 +451,8 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 				go(true)
 			end,
 		},
-	}
-	ui.onlyIn(ui.newBar("RollReadyBar", readyButtons), "rollReady")
+	})
+	ui.onlyIn(readyBar, "rollReady")
 	local bar, buttons
 	bar, buttons = ui.newBar("RollBar", {
 		{ "Menu", leave },

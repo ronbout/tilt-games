@@ -83,9 +83,15 @@ it. Paddle Up and Ball in a Cup were removed for this on 2026-12-31, after real 
 The home screen makes a card for every game by itself.
 
 **Experiments:** `TossTest`, `JumpCourse` and `RollTest`. Remove each once a real game replaces it.
-`RollTest` rolls down a track seen from behind the ball. `RollSettings` has the track as a list of straights and bends,
-plus the drive and the views; `RollTrack` builds it. Keep bends flat and change slope only on straights, or the ball
-hits small steps where the pieces meet.
+`RollTest` rolls down a track seen from behind the ball. Each file in `Worlds` is a track and the place round it: its
+sections, its looks, its light, the shape of the ground, and what stands and lives there. `RollTrack` lays the track and
+`RollWorld` makes the place. Keep bends flat and change slope only on straights, or the ball hits small steps where the
+pieces meet. To add a track, add a file to `Worlds` and its name to `RollSettings.tracks`.
+- The place is made on the phone when it's picked, and `close()` puts the light and the empty ground back.
+- The models are in `ReplicatedStorage.Assets.Roll`, in the Roblox place and **not in git**. They face -Z.
+- Every surface has the same grip, whatever it looks like. Keep it that way, so that new looks don't change the feel.
+- Phones: reuse a few models many times, and only cast shadows near the track. Both places stay under 350,000 triangles
+  and 200 draw calls. Check `Stats.SceneTriangleCount` and `SceneDrawcallCount` in a playtest after adding things.
 Its Race button adds a computer's ball on a wider track. `RollRival` only decides how that ball tilts: it gets the same
 pushes as the player, and the bumps are real physics. Its pace and its shoves are in `RollSettings.race`.
 
