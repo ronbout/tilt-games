@@ -266,7 +266,7 @@ SkinCatalog.packs = {
 			{
 				id = "Stomper",
 				name = "Big Stomper",
-				stars = 34,
+				stars = 27,
 				body = rgb(0, 150, 120),
 				stripe = rgb(255, 170, 40),
 				behind = {
@@ -391,7 +391,7 @@ SkinCatalog.packs = {
 			{
 				id = "Burger",
 				name = "Burger",
-				stars = 28,
+				stars = 26,
 				body = rgb(230, 150, 65),
 				stripe = rgb(255, 205, 60),
 				behind = {

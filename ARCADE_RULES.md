@@ -12,7 +12,7 @@ the thing it's checking belongs in the game, not in the shared script.
 
 | Place in Studio | On disk | What it is |
 |---|---|---|
-| `ReplicatedStorage/Shared/Arcade` | `src/Shared/Arcade` | Shared: `TiltMath`, `LiftDetector`, `SpeedMeter`, `SkinCatalog`, `GameCatalog`, `Hand` |
+| `ReplicatedStorage/Shared/Arcade` | `src/Shared/Arcade` | Shared: `TiltMath`, `LiftDetector`, `SpeedMeter`, `SkinCatalog`, `GameCatalog` |
 | `ReplicatedStorage/Shared/Games/<Id>` | `src/Shared/Games/<Id>` | One game's scripts: `Info`, `Client`, and any others |
 | `ServerScriptService/Server` | `src/Server` | Shared, on the server: `ArcadeServer`, `PlayerData`, `Leaderboards` |
 | `ServerScriptService/Server/Games/<Id>` | `src/Server/Games` | That game's referee |
@@ -39,8 +39,15 @@ the thing it's checking belongs in the game, not in the shared script.
 - Switching git branches changes the open place straight away. Commit first, and never publish from a
   half-finished branch.
 
-The maze and the paddle game are the worked examples. Copy their shape. The paddle game also keeps every
-number you might tune in one file, `PaddleSettings`. Do the same in new games.
+The maze is the worked example. Copy its shape, and keep every number you might tune in one settings file.
+
+## What to build
+
+**Only games where the phone is the thing being tilted: a tray, a board, a steering wheel.** The maze works because the
+phone really could be that toy. A phone can feel tilt, and a short lift, but not being moved around. Anything held and
+moved through the air (a paddle, a cup on a string, a bat) can't be copied, however good its physics, so don't build
+it. Paddle Up and Ball in a Cup were removed for this on 2026-12-31, after real testing. Their code is in commit
+`cf2a728`. The notes on lifts and hits below were learned from them.
 
 ## Adding a game
 
@@ -75,17 +82,17 @@ number you might tune in one file, `PaddleSettings`. Do the same in new games.
 
 The home screen makes a card for every game by itself.
 
-**Experiments:** `TossTest`, `JumpCourse` and `CupTest` (Ball in a Cup). Remove each once a real game replaces it.
-`CupTest` is laid out like a game, with its numbers in `CupSettings`, so it can move to `Shared/Games` as it is.
+**Experiments:** `TossTest` and `JumpCourse`. Remove each once a real game replaces it.
 
-`Hand` makes the hand that holds the paddle and the cup. For a camera that looks at the ball from the side, set
-`ball.facing` so its face turns that way.
+For a camera that looks at the ball from the side, set `ball.facing` so its face turns that way.
 
 ## Rules for saved progress
 
 - Players' progress is the one thing we can't rebuild. When in doubt, don't touch it.
 - `mergeSave` always keeps the better result, so an old copy can never erase a new one.
 - Never rename or delete a saved field. Add new ones.
+- Progress from a removed game (`Paddle`) stays in players' saves untouched. Never reuse that id.
+- When a game is removed, its stars go too. Check that every skin can still be earned.
 - The old top-level `best` and `bestRun` are still read, through the maze's `readLegacy`. Leave them.
 - Never change a leaderboard's `store` name: the list would start again from nothing.
 - Studio uses separate `_Studio` stores, so testing never touches real players.
@@ -136,13 +143,7 @@ The home screen makes a card for every game by itself.
 
 ## Look and feel
 
-- **Keep the play area like the real world.** No aiming guides, rings or glows drawn on it. In the paddle game the
-  bullseye is the only circle. (The user, after v38: guide circles made it impossible to tell what was what.)
-
-- **The phone is the player's hand.** Looking down, the screen should replace what the player would see if they really
-  held the thing. Show only the hand and what it holds, with the wrist coming straight up from the bottom edge, where
-  the real one is. Never show the arm, and never show the hand from the front, as if it were someone else's. It leans
-  as the phone leans and stays put on the screen. The paddle is the example to match: use its camera and grip.
+- **Keep the play area like the real world.** No aiming guides, rings or glows drawn on it. (The user, after v38: guide circles made it impossible to tell what was what.)
 - Purple, yellow and chunky, like the artwork. Take colors from `kit.ui.colors`.
 - The ball must stand out from every floor, wall and hole in every skin.
 - Skins are data: add one to a pack in `SkinCatalog` and it appears in the picker and on the ball. Six fit in a pack.
