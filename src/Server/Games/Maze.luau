@@ -22,6 +22,9 @@ Maze.boards = {
 	MeltdownRun = { store = "MeltdownRun", lowestWins = true, scale = 100 },
 }
 
+-- For analytics. Changing these breaks the charts' history
+Maze.steps = { "Picked", "Started", "Finished" }
+
 function Maze.newSave(): Save
 	return { best = {}, bestRun = nil }
 end
@@ -45,6 +48,12 @@ function Maze.readLegacy(data: any): any
 	return { best = data.best, bestRun = data.bestRun }
 end
 
+local function onPicked(context: any, id: any)
+	if type(id) == "string" and MazeCatalog.isUnlocked(context.save.best, id) then
+		context.beginAttempt(id)
+	end
+end
+
 local function onStarted(context: any, id: any, inRun: any)
 	local level = if type(id) == "string" then MazeCatalog.getLevel(id) else nil
 	if not level then
@@ -53,6 +62,7 @@ local function onStarted(context: any, id: any, inRun: any)
 	local scratch = context.scratch :: Scratch
 	scratch.level = id
 	scratch.startedAt = os.clock()
+	context.reachStep(id, "Started", context.save.best[id] ~= nil)
 
 	local run = scratch.run
 	if inRun ~= true or level.category ~= MazeCatalog.categories[#MazeCatalog.categories] then
@@ -108,6 +118,7 @@ local function onFinished(context: any, id: any, seconds: any, tiltOnly: any): a
 	if seconds < fastest or math.abs(seconds - elapsed) > CLOCK_SLACK then
 		return nil
 	end
+	context.reachStep(id, "Finished")
 	if seconds < (save.best[id] or math.huge) then
 		save.best[id] = seconds
 		context.saveSoon()
@@ -118,6 +129,8 @@ end
 function Maze.onEvent(context: any, name: any, ...: any)
 	if name == "started" then
 		onStarted(context, ...)
+	elseif name == "picked" then
+		onPicked(context, ...)
 	end
 end
 

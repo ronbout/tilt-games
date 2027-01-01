@@ -28,6 +28,7 @@ local getLeaderboard = remotes:WaitForChild("GetLeaderboard") :: RemoteFunction
 local selectSkin = remotes:WaitForChild("SelectSkin") :: RemoteEvent
 local gameEvent = remotes:WaitForChild("GameEvent") :: RemoteEvent
 local gameRequest = remotes:WaitForChild("GameRequest") :: RemoteFunction
+local reportStep = remotes:WaitForChild("ReportStep") :: RemoteEvent
 
 GuiService.TouchControlsEnabled = false
 ArcadeUI.showLoading()
@@ -241,6 +242,10 @@ local labKit = {
 	end,
 	back = function()
 		openHome()
+	end,
+	-- How far the player has got in the rolling test, for analytics
+	reportRoll = function(step: string, ...: any)
+		reportStep:FireServer("roll", step, ...)
 	end,
 }
 local jumpCourse = JumpCourse.new(labKit)

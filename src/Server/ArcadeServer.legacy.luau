@@ -4,6 +4,7 @@
 --   newSave() -> save                  mergeSave(into, from)           readLegacy(data) -> save (optional)
 --   onEvent(context, name, ...)        onRequest(context, name, ...) -> reply
 --   boards = { [boardId] = leaderboard config }
+--   steps = { "Picked", "Started", ..., "Finished" }, the stages of one attempt, for analytics
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,6 +14,8 @@ local GameCatalog = require(arcade:WaitForChild("GameCatalog")) :: any
 local SkinCatalog = require(arcade:WaitForChild("SkinCatalog")) :: any
 local Leaderboards = require(script.Parent:WaitForChild("Leaderboards")) :: any
 local PlayerData = require(script.Parent:WaitForChild("PlayerData")) :: any
+local PlayerSteps = require(script.Parent:WaitForChild("PlayerSteps")) :: any
+local RollSteps = require(script.Parent:WaitForChild("RollSteps")) :: any -- prototype
 
 local CALIBRATION_SAVE_GAP = 10 -- seconds between immediate calibration saves
 
@@ -28,6 +31,10 @@ for _, entry in GameCatalog.games do
 	end
 end
 PlayerData.start(referees)
+PlayerSteps.start(function(player: Player): boolean
+	local session = PlayerData.get(player)
+	return session ~= nil and GameCatalog.totalStars(session.saves) > 0
+end)
 
 -- Everything a referee may touch: this player, in this game
 local function newContext(player: Player, session: any, id: string): any
@@ -45,6 +52,13 @@ local function newContext(player: Player, session: any, id: string): any
 				return board.submit(player.UserId, score)
 			end)
 			return { recorded = recorded, rank = board.rankOf(player.UserId) }
+		end,
+		-- For analytics. what: the level, once it's been checked
+		beginAttempt = function(what: string)
+			PlayerSteps.begin(player, id, what, referees[id].steps, { `{id} - {what}` })
+		end,
+		reachStep = function(what: string, step: string, doneBefore: boolean?)
+			PlayerSteps.reach(player, id, what, step, doneBefore)
 		end,
 	}
 end
@@ -98,6 +112,16 @@ selectSkin.OnServerEvent:Connect(function(player: Player, id: any)
 	if session and skin and GameCatalog.totalStars(session.saves) >= skin.stars then
 		session.skin = skin.id
 		session.dirty = true -- saved by the next autosave or when they leave
+	end
+end)
+
+-- How far the player has got, for analytics only. It never changes their progress.
+local reportStep = remotes:WaitForChild("ReportStep") :: RemoteEvent
+reportStep.OnServerEvent:Connect(function(player: Player, name: any, ...: any)
+	if name == "ready" then
+		PlayerSteps.ready(player)
+	elseif name == "roll" then
+		RollSteps.onReport(player, ...)
 	end
 end)
 

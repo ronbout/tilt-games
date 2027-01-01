@@ -163,6 +163,7 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		if not MazeCatalog.isUnlocked(save.best, id) then
 			return
 		end
+		kit.send("picked", id)
 		kit.phone.prepare(function()
 			loadMaze(id)
 			restart()
@@ -369,6 +370,7 @@ function Client.start(kit: any): { openMenu: () -> (), close: () -> () }
 		if inRun then
 			startRun() -- a run can only restart from its first maze
 		else
+			kit.send("picked", level.id) -- a new attempt
 			restart()
 		end
 	end

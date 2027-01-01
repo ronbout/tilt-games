@@ -9,6 +9,7 @@ local ArcadeUI = require(script.Parent:WaitForChild("ArcadeUI")) :: any
 local TiltInput = require(script.Parent:WaitForChild("TiltInput")) :: any
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local saveCalibration = remotes:WaitForChild("SaveCalibration") :: RemoteEvent
+local reportStep = remotes:WaitForChild("ReportStep") :: RemoteEvent
 
 local FLAT_HOLD_SECONDS = 0.7 -- how long the phone must stay flat
 
@@ -52,8 +53,12 @@ function PhoneSetup.setSaved(calibrations: { [string]: { number } })
 	saved = calibrations
 end
 
--- Calls onReady once this device's axes are known, asking the player to calibrate if they never have
-function PhoneSetup.prepare(onReady: () -> ())
+-- Calls onPrepared once this device's axes are known, asking the player to calibrate if they never have
+function PhoneSetup.prepare(onPrepared: () -> ())
+	local function onReady()
+		reportStep:FireServer("ready")
+		onPrepared()
+	end
 	if not TiltInput.needsSetup() or skipped then
 		onReady()
 		return

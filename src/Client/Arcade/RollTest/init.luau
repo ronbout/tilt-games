@@ -29,7 +29,8 @@ type Racer = { ball: any, at: number, side: number, lean: Vector3, down: boolean
 
 local RollTest = {}
 
--- kit: { ui, effects, tilt, phone, newBall(position), newRival(position), otherSkin(), hideBalls(), showTray(shown), back() }
+-- kit: { ui, effects, tilt, phone, newBall(position), newRival(position), otherSkin(), hideBalls(), showTray(shown), back(),
+--   reportRoll(step, ...) }
 function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 	local ui, effects, tilt, phone = kit.ui, kit.effects, kit.tilt, kit.phone
 	local drive, race = RollSettings.drive, RollSettings.race
@@ -54,6 +55,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 	local watched = Vector3.zero -- where the view thinks the ball is
 	local startedAt: number? = nil
 	local falls = 0
+	local halfway = false -- whether this roll has got that far
 	local closing = 0 -- how fast the balls were coming together, a moment ago
 	local touching = false
 
@@ -123,7 +125,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 	local function getReady()
 		round += 1
 		state = "ready"
-		startedAt, falls = nil, 0
+		startedAt, falls, halfway = nil, 0, false
 		kit.showTray(false)
 		buildTrack()
 		me = me or newRacer(kit.newBall(spots[START_SPOT].frame.Position), -1);
@@ -166,6 +168,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 			effects.chime(6)
 			effects.buzz()
 			startedAt = os.clock()
+			kit.reportRoll("Started")
 			state = "rolling"
 		end)
 	end
@@ -176,6 +179,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		end
 		state = "settling"
 		racing = withRival
+		kit.reportRoll("Picked", RollSettings.tracks[choice], if racing then "Race" else "Alone")
 		buildTrack()
 		lookAt(START_SPOT)
 		label.Text = "Hold it there..."
@@ -244,6 +248,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 
 	local function win()
 		state = "won"
+		kit.reportRoll("Finished")
 		local now = os.clock()
 		local seconds = now - (startedAt or now)
 		local fell = if falls == 0 then "no falls!" elseif falls == 1 then "1 fall" else `{falls} falls`
@@ -369,6 +374,10 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 
 		if not startedAt and mine.at > START_SPOT + 1 then
 			startedAt = os.clock()
+			kit.reportRoll("Started")
+		elseif startedAt and not halfway and mine.at >= finish / 2 then
+			halfway = true
+			kit.reportRoll("Halfway")
 		end
 		if not startedAt then
 			label.Text = "Tip away to go, back to brake.\nTip left and right to steer."
@@ -487,6 +496,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		close = close,
 		open = function()
 			kit.hideBalls()
+			kit.reportRoll("Opened")
 			phone.prepare(getReady)
 		end,
 	}

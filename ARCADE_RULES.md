@@ -14,7 +14,7 @@ the thing it's checking belongs in the game, not in the shared script.
 |---|---|---|
 | `ReplicatedStorage/Shared/Arcade` | `src/Shared/Arcade` | Shared: `TiltMath`, `LiftDetector`, `SpeedMeter`, `SkinCatalog`, `GameCatalog` |
 | `ReplicatedStorage/Shared/Games/<Id>` | `src/Shared/Games/<Id>` | One game's scripts: `Info`, `Client`, and any others |
-| `ServerScriptService/Server` | `src/Server` | Shared, on the server: `ArcadeServer`, `PlayerData`, `Leaderboards` |
+| `ServerScriptService/Server` | `src/Server` | Shared, on the server: `ArcadeServer`, `PlayerData`, `Leaderboards`, `PlayerSteps` |
 | `ServerScriptService/Server/Games/<Id>` | `src/Server/Games` | That game's referee |
 | `StarterPlayerScripts/Client/Arcade` | `src/Client/Arcade` | Shared, on the phone: `ArcadeUI`, `PhoneSetup`, `TiltInput`, `LiftInput`, `RollingBall`, `BallLook`, `Effects` |
 | `ReplicatedStorage/Assets/<Id>` | not synced | One game's models, such as the mazes |
@@ -77,7 +77,7 @@ it. Paddle Up and Ball in a Cup were removed for this on 2026-12-31, after real 
    | `kit.send(...)`, `kit.request(...)` | Talk to this game's referee |
 
 4. **`Server/Games/<Id>`** (the referee) returns `newSave`, `mergeSave`, `onEvent`,
-   `onRequest` and `boards` (`{}` if there are none).
+   `onRequest`, `boards` (`{}` if there are none) and `steps` (see "Seeing where players stop").
 5. Run the checklist at the bottom.
 
 The home screen makes a card for every game by itself.
@@ -118,6 +118,25 @@ For a camera that looks at the ball from the side or from behind, set `ball.faci
 - The phone says what happened; the server decides whether to believe it.
 - Time everything on the server too, and reject anything impossible.
 - Ranked play is phone controls only. Reset `keysUsed` at the start and check it at the end.
+
+## Seeing where players stop
+
+`PlayerSteps` tells Roblox how far players get, and the Creator Hub draws it as funnels. Nothing is saved.
+
+| Funnel | Steps | Split by |
+|---|---|---|
+| New players, once each | Joined, Picked a maze or track, Phone ready, Started rolling, Finished a maze or track, Started a different one | |
+| `Maze`, every attempt | Picked, Started, Finished | Maze |
+| `Roll`, every attempt | Picked, Started, Halfway, Finished | Track, and Alone or Race |
+
+- **Never renumber, rename or reuse a step.** The charts keep their history by number. Add new ones at the end.
+- A new game's referee lists its `steps`, which must include "Started" and "Finished". It calls
+  `context.beginAttempt(level)` when one is picked and `context.reachStep(level, step)` after checking each step.
+- The server checks every step: in order, for something real, and not impossibly fast. Each player gets 12 attempts a minute.
+- `RollSteps` does this for the Roll test. Its shortest allowed times suit 700-stud tracks: lower them for a shorter one.
+- "Phone ready" includes players who skipped setup or didn't need it. Restarting a maze counts as a new attempt.
+- Use funnels, not Roblox's progression events, which don't appear in any chart (January 2027). Ten funnels at most.
+- Studio never sends analytics. Playtests print `[Steps]` lines instead. Charts take about a day after publishing.
 
 ## What we learned about phones
 
