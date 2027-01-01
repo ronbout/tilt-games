@@ -9,6 +9,7 @@ local SHOPS = { "SurfShop", "Shop", "Cafe" }
 
 local Beach = {
 	name = "Beach",
+	layout = 1, -- add 1 whenever the track below changes, so that ghosts of the old one aren't raced
 	seed = 11,
 	sea = true,
 

@@ -6,6 +6,7 @@ local Material = Enum.Material
 
 local Winter = {
 	name = "Winter",
+	layout = 1, -- add 1 whenever the track below changes, so that ghosts of the old one aren't raced
 	seed = 4,
 	sea = false,
 

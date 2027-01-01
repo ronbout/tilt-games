@@ -12,7 +12,7 @@ the thing it's checking belongs in the game, not in the shared script.
 
 | Place in Studio | On disk | What it is |
 |---|---|---|
-| `ReplicatedStorage/Shared/Arcade` | `src/Shared/Arcade` | Shared: `TiltMath`, `LiftDetector`, `SpeedMeter`, `SkinCatalog`, `GameCatalog` |
+| `ReplicatedStorage/Shared/Arcade` | `src/Shared/Arcade` | Shared: `TiltMath`, `LiftDetector`, `SpeedMeter`, `SkinCatalog`, `GameCatalog`, `RollRecording` |
 | `ReplicatedStorage/Shared/Games/<Id>` | `src/Shared/Games/<Id>` | One game's scripts: `Info`, `Client`, and any others |
 | `ServerScriptService/Server` | `src/Server` | Shared, on the server: `ArcadeServer`, `PlayerData`, `Leaderboards`, `PlayerSteps` |
 | `ServerScriptService/Server/Games/<Id>` | `src/Server/Games` | That game's referee |
@@ -99,6 +99,16 @@ pieces meet. To add a track, add a file to `Worlds` and its name to `RollSetting
 Its Race button adds a computer's ball on a wider track. `RollRival` only decides how that ball tilts: it gets the same
 pushes as the player, and the bumps are real physics. Its pace and its shoves are in `RollSettings.race`.
 
+**Ghost races:** the Ghost button races the player's own best run on that track. Bests last for the visit; nothing is saved.
+- Runs made Alone or against the ghost are recorded. Races against the computer's ball aren't, because that track is wider.
+- `RollRecording` is the format: 10 positions a second, about 2.4 KB for 29 seconds. Never change what a version means.
+- **Change a track's shape and its `layout` number in `Worlds` must go up**, or old ghosts will roll through the air.
+- The clock starts when the player rolls off, and the ghost waits for that.
+- Falls are part of the run: the clock keeps going, and the ghost falls and comes back where the player did.
+- The gap compares times at the furthest point reached, so after a fall it grows until the lost ground is made up.
+- `RollGhost` only draws. It's never solid, has no face or sound, and fades near the player's ball. Its look is in
+  `RollSettings.ghost`.
+
 For a camera that looks at the ball from the side or from behind, set `ball.facing` toward the camera so its face shows.
 `ball.popUp` takes the floor's height for games that aren't in the tray.
 
@@ -127,7 +137,7 @@ For a camera that looks at the ball from the side or from behind, set `ball.faci
 |---|---|---|
 | New players, once each | Joined, Picked a maze or track, Phone ready, Started rolling, Finished a maze or track, Started a different one | |
 | `Maze`, every attempt | Picked, Started, Finished | Maze |
-| `Roll`, every attempt | Picked, Started, Halfway, Finished | Track, and Alone or Race |
+| `Roll`, every attempt | Picked, Started, Halfway, Finished | Track, and Alone, Race or Ghost |
 
 - **Never renumber, rename or reuse a step.** The charts keep their history by number. Add new ones at the end.
 - A new game's referee lists its `steps`, which must include "Started" and "Finished". It calls

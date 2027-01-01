@@ -37,6 +37,28 @@ SkinCatalog.packs = {
 			{ id = "Green", name = "Green", stars = 5, body = rgb(20, 170, 60), stripe = rgb(245, 240, 90) },
 			{ id = "Blue", name = "Blue", stars = 12, body = rgb(30, 90, 240), stripe = rgb(255, 255, 255) },
 			{ id = "Purple", name = "Purple", stars = 20, body = rgb(125, 40, 230), stripe = rgb(255, 130, 225) },
+			-- Solid, pale and smiling. The ghost in a race is see-through, blue and has no face.
+			{
+				id = "Ghost",
+				name = "Ghost",
+				stars = 5,
+				body = rgb(240, 236, 255),
+				stripe = rgb(165, 130, 255),
+				behind = {
+					{ "oval", -0.53, 0.02, 0.26, 0.18, rgb(240, 236, 255), 35 },
+					{ "oval", 0.53, 0.02, 0.26, 0.18, rgb(240, 236, 255), -35 },
+					-- A flared hem. Any lower than 0.5 and the ground would cut it off
+					{ "box", 0, 0.24, 1.14, 0.32, rgb(240, 236, 255) },
+					{ "oval", -0.45, 0.39, 0.24, 0.22, rgb(240, 236, 255) },
+					{ "oval", -0.22, 0.39, 0.24, 0.22, rgb(215, 205, 250) },
+					{ "oval", 0.22, 0.39, 0.24, 0.22, rgb(215, 205, 250) },
+					{ "oval", 0.45, 0.39, 0.24, 0.22, rgb(240, 236, 255) },
+				},
+				onBall = {
+					{ "oval", -0.34, 0.15, 0.14, 0.09, rgb(255, 165, 205) },
+					{ "oval", 0.34, 0.15, 0.14, 0.09, rgb(255, 165, 205) },
+				},
+			},
 		},
 	},
 	{

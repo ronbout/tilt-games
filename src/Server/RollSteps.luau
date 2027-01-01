@@ -10,6 +10,7 @@ local RollSettings = require(arcade:WaitForChild("RollTest"):WaitForChild("RollS
 
 local FUNNEL = "Roll"
 local STEPS = { "Picked", "Started", "Halfway", "Finished" } -- changing these breaks the charts' history
+local MODES = { "Alone", "Race", "Ghost" }
 -- Seconds since the start. A robot going flat out finished in 26; lower these if a shorter track is added
 local SOONEST: { [string]: number } = { Halfway = 5, Finished = 12 }
 
@@ -23,7 +24,7 @@ function RollSteps.onReport(player: Player, step: any, track: any, mode: any)
 		PlayerSteps.picked(player)
 		return
 	elseif step == "Picked" then
-		if type(track) == "string" and table.find(RollSettings.tracks, track) and (mode == "Alone" or mode == "Race") then
+		if type(track) == "string" and table.find(RollSettings.tracks, track) and table.find(MODES, mode) then
 			rolls[player] = { track = track, startedAt = nil }
 			PlayerSteps.begin(player, FUNNEL, track, STEPS, { `Track - {track}`, `Mode - {mode}` })
 		end

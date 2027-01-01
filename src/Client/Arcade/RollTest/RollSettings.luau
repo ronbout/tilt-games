@@ -38,6 +38,17 @@ RollSettings.race = {
 	shoveFor = 1.1, -- how many of those seconds it spends coming in. 0 never shoves
 }
 
+-- The ghost of an earlier run. It can't be touched, so all of this is about seeing it without being distracted by it.
+RollSettings.ghost = {
+	body = Color3.fromRGB(60, 190, 255),
+	stripe = Color3.fromRGB(20, 70, 160),
+	faint = 0.5, -- how see-through it is, from 0 to 1
+	closest = 0.92, -- and when it's right beside the player's ball
+	fadeFrom = 11, -- studs from the player's ball at which it starts to fade, and at which it's as faint as it gets
+	fadeTo = 4,
+	gapEvery = 0.2, -- seconds between changes of the gap display, so it can be read
+}
+
 RollSettings.finishBefore = 40 -- how far from the very end the finish line is
 
 -- Things on the track to dodge. Each has a simple solid shape inside it, so bumps are fair, and a model from

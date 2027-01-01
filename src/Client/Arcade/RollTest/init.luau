@@ -1,9 +1,12 @@
 --!strict
--- PROTOTYPE. Rolling down a track, alone or against a computer's ball that bumps back, seen from behind the ball or
--- from the ball itself. Remove this, and its few lines in the Arcade script, once a real game replaces it.
+-- PROTOTYPE. Rolling down a track, alone, against a computer's ball that bumps back, or against the ghost of the
+-- player's own best run, seen from behind the ball or from the ball itself. Remove this, and its few lines in the Arcade script, once a real game replaces it.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local RollGhost = require(script:WaitForChild("RollGhost")) :: any
+local RollRecording = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Arcade"):WaitForChild("RollRecording")) :: any
 local RollRival = require(script:WaitForChild("RollRival")) :: any
 local RollSettings = require(script:WaitForChild("RollSettings")) :: any
 local RollSounds = require(script:WaitForChild("RollSounds")) :: any
@@ -22,7 +25,11 @@ local WORRY = 2 -- studs from an open edge at which the ball looks nervous
 local START_SPOT = 3
 local SPOT_GAP = 3 -- studs between spots on the track
 local BESIDE = 2.5 -- how far from the middle each ball starts in a race
+local EVEN = 0.05 -- seconds. Anything closer shows as 0.0, so call it a tie
+local AHEAD_COLOR, BEHIND_COLOR = Color3.fromRGB(120, 255, 140), Color3.fromRGB(255, 170, 150)
 local BUMP_SPEED, HARD_BUMP = 2, 20 -- studs/s. Anything gentler is just touching
+
+type Mode = "Alone" | "Race" | "Ghost"
 
 -- at: the spot on the track nearest the ball. side: which side it starts on. lean: its tilt, smoothed
 type Racer = { ball: any, at: number, side: number, lean: Vector3, down: boolean, mood: string, finishedAt: number? }
@@ -38,7 +45,20 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 	local me: Racer? = nil
 	local rival: Racer? = nil
 	local rivalName = ""
-	local racing = false
+	local mode: Mode = "Alone"
+	local racing = false -- against the computer's ball, on the wider track
+
+	-- The ghost race. Every run without the computer's ball is recorded, and the best on each track is kept for this visit
+	local bests: { [string]: buffer } = {} -- by track
+	local layout = 0 -- of the track that's out
+	local ghost = RollGhost.new()
+	local chased: any = nil -- the recording being raced, or nil
+	local showGhost = true
+	local recorder: any = nil
+	local jumped = false -- the ball was put back since the last frame was recorded
+	local along, furthest = 0, 0 -- studs: where the ball last was on the track, and the furthest it has been
+	local gapShownAt = 0
+
 	local track: Folder? = nil
 	local trackIsWide = false
 	local choice = 1 -- which of RollSettings.tracks
@@ -58,12 +78,36 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 	local halfway = false -- whether this roll has got that far
 	local closing = 0 -- how fast the balls were coming together, a moment ago
 	local touching = false
+	local rematchButton: TextButton
 
 	local label = ui.newLabel("RollStatus", "", 20, Enum.Font.GothamBold, ui.gui)
 	label.Position = UDim2.fromOffset(12, 4)
 	label.Size = UDim2.new(1, -24, 0, 84)
 	label.TextStrokeTransparency = 0.4
 	ui.onlyIn(label, "rollReady", "rollPlay", "rollWon")
+
+	local gap = ui.newLabel("RollGap", "", 20, Enum.Font.GothamBold, ui.gui)
+	gap.Position = UDim2.fromOffset(12, 58)
+	gap.Size = UDim2.new(1, -24, 0, 26)
+	gap.TextStrokeTransparency = 0.4
+	ui.onlyIn(gap, "rollPlay")
+
+	local ghostSwitch
+	ghostSwitch = ui.newButton("GhostSwitch", "Ghost: on", ui.gui, function()
+		showGhost = not showGhost
+		ghostSwitch.Text = if showGhost then "Ghost: on" else "Ghost: off"
+	end)
+	ghostSwitch.AnchorPoint = Vector2.new(1, 0)
+	ghostSwitch.Position = UDim2.new(1, -12, 0, 90)
+	ghostSwitch.Size = UDim2.fromOffset(104, 40)
+	ui.onlyIn(ghostSwitch)
+
+	-- The recording of the best run on the chosen track, or nil
+	local function bestRun(): any
+		local name = RollSettings.tracks[choice]
+		local recording = RollRecording.read(bests[name])
+		return if recording and recording.track == name and recording.layout == layout then recording else nil
+	end
 
 	local function directionAt(index: number): Vector3
 		return (spots[math.clamp(index, 1, #spots)].frame.LookVector * FLAT).Unit
@@ -90,6 +134,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 	end
 
 	local function buildTrack()
+		layout = (require(script.Worlds:WaitForChild(RollSettings.tracks[choice])) :: any).layout
 		if track then
 			if trackIsWide == racing and worldChoice == choice then
 				return
@@ -126,6 +171,9 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		round += 1
 		state = "ready"
 		startedAt, falls, halfway = nil, 0, false
+		chased, recorder, jumped, along, furthest = nil, nil, false, 0, 0
+		gap.Text = ""
+		ghost.hide()
 		kit.showTray(false)
 		buildTrack()
 		me = me or newRacer(kit.newBall(spots[START_SPOT].frame.Position), -1);
@@ -135,7 +183,9 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		end
 		(me :: Racer).at = START_SPOT
 		lookAt(START_SPOT)
-		label.Text = "Hold your phone however is comfortable.\nThat will be straight ahead.\nThen tap Alone or Race."
+		local best = bestRun()
+		local last = if best then string.format("Tap Ghost to race your %.1f seconds.", best.seconds) else "Then tap Alone, Race or Ghost."
+		label.Text = `Hold your phone however is comfortable.\nThat will be straight ahead.\n{last}`
 		ui.setMode("rollReady")
 	end
 
@@ -173,13 +223,21 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		end)
 	end
 
-	local function go(withRival: boolean)
+	local function go(wanted: Mode)
 		if state ~= "ready" then
 			return
 		end
+		local best = bestRun()
+		if wanted == "Ghost" and not best then
+			label.Text = "Your ghost copies your best run.\nFinish this track Alone first."
+			return
+		end
 		state = "settling"
-		racing = withRival
-		kit.reportRoll("Picked", RollSettings.tracks[choice], if racing then "Race" else "Alone")
+		mode = wanted
+		racing = mode == "Race"
+		chased = if mode == "Ghost" then best else nil
+		ui.onlyIn(ghostSwitch, if chased then "rollPlay" else nil)
+		kit.reportRoll("Picked", RollSettings.tracks[choice], mode)
 		buildTrack()
 		lookAt(START_SPOT)
 		label.Text = "Hold it there..."
@@ -205,6 +263,8 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		end
 		state = "closed"
 		round += 1
+		chased, recorder = nil, nil
+		ghost.hide()
 		for _, racer in { me or false, rival or false } :: { any } do
 			if racer then
 				racer.ball.hide()
@@ -235,6 +295,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		racer.ball.later(FALL_SECONDS, function()
 			if isMe then
 				state = "popping"
+				jumped = true
 				lookAt(spots[racer.at].safe)
 			end
 			appear(racer, spots[racer.at].safe, function()
@@ -244,6 +305,18 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 				end
 			end)
 		end)
+	end
+
+	-- Keeps the run that just finished if it's the best on this track. Returns whether it is
+	local function keepRun(seconds: number): boolean
+		local data = if recorder then recorder.finish(seconds) else nil
+		recorder = nil
+		local best = bestRun()
+		if not data or (best and best.seconds <= seconds) then
+			return false
+		end
+		bests[RollSettings.tracks[choice]] = data
+		return true
 	end
 
 	local function win()
@@ -264,6 +337,24 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 				rival.mood = "shocked"
 			end
 		end
+		if not racing then
+			local newBest = keepRun(seconds)
+			if chased then
+				local ahead = chased.seconds - seconds
+				if math.abs(ahead) < EVEN then
+					title = "A tie with your ghost!"
+				elseif ahead > 0 then
+					title = string.format("You beat your ghost by %.1f seconds!", ahead)
+				else
+					title = string.format("Your ghost won by %.1f seconds!", -ahead)
+					mine.mood = "worried"
+				end
+			elseif newBest then
+				title = "You made it! Now race your ghost."
+			end
+		end
+		rematchButton.Text = if chased then "Rematch" else "Race ghost"
+		rematchButton.Visible = not racing and bestRun() ~= nil
 		effects.buzz()
 		if mine.mood == "cheering" then
 			effects.celebrate(spots[finish].frame.Position)
@@ -285,6 +376,43 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 			at -= 1
 		end
 		racer.at = at
+	end
+
+	-- How far the player is ahead of the ghost, or behind it: the time between them at the same place on the track.
+	-- It goes by the furthest the ball has been, so after a fall it grows until the lost ground is made up.
+	local function showGap(recording: any, now: number, seconds: number)
+		if now - gapShownAt < RollSettings.ghost.gapEvery then
+			return
+		end
+		gapShownAt = now
+		local ahead = RollRecording.timeTo(recording, furthest) - seconds
+		if math.abs(ahead) < EVEN then
+			gap.Text, gap.TextColor3 = "Even", Color3.new(1, 1, 1)
+		elseif ahead > 0 then
+			gap.Text, gap.TextColor3 = string.format("%.1f ahead", ahead), AHEAD_COLOR
+		else
+			gap.Text, gap.TextColor3 = string.format("%.1f behind", -ahead), BEHIND_COLOR
+		end
+	end
+
+	-- Records this frame, falls included: the clock keeps running, so the ghost falls and comes back just as the player did
+	local function record(mine: Racer, now: number)
+		local began = startedAt
+		if not began then
+			return
+		end
+		if state == "rolling" then
+			local spot = spots[mine.at]
+			along = spot.along - spot.frame:PointToObjectSpace(mine.ball.part.Position).Z
+			furthest = math.max(furthest, along)
+		end
+		if recorder then
+			recorder.add(now - began, mine.ball.part.Position, along, jumped)
+			jumped = false
+		end
+		if chased then
+			showGap(chased, now, now - began)
+		end
 	end
 
 	-- Pushes a ball as if the ground under it were tipped. wanted: the tilt. forward: which way is "away"
@@ -361,6 +489,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 			mine.ball.push(Vector3.zero, 3) -- rolls to a stop
 			return
 		elseif state ~= "rolling" then
+			record(mine, os.clock())
 			return
 		end
 		follow(mine)
@@ -374,11 +503,15 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 
 		if not startedAt and mine.at > START_SPOT + 1 then
 			startedAt = os.clock()
+			if not racing then
+				recorder = RollRecording.start(RollSettings.tracks[choice], layout)
+			end
 			kit.reportRoll("Started")
 		elseif startedAt and not halfway and mine.at >= finish / 2 then
 			halfway = true
 			kit.reportRoll("Halfway")
 		end
+		record(mine, os.clock())
 		if not startedAt then
 			label.Text = "Tip away to go, back to brake.\nTip left and right to steer."
 		elseif other then
@@ -434,6 +567,12 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 				sounds.update(rival.ball, false, rival.at, spots[rival.at], deltaTime)
 			end
 		end
+		local seconds = if startedAt then os.clock() - startedAt else 0 -- the ghost waits for the player to go
+		if chased and showGhost and seconds < chased.seconds and state ~= "ready" and state ~= "settling" then
+			ghost.show(chased, seconds, part.Position)
+		else
+			ghost.hide()
+		end
 		mine.ball.facing = (eye - part.Position).Unit
 		if rival then
 			rival.ball.facing = (eye - rival.ball.part.Position).Unit
@@ -460,13 +599,19 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		{
 			"Alone",
 			function()
-				go(false)
+				go("Alone")
 			end,
 		},
 		{
 			"Race",
 			function()
-				go(true)
+				go("Race")
+			end,
+		},
+		{
+			"Ghost",
+			function()
+				go("Ghost")
 			end,
 		},
 	})
@@ -490,7 +635,19 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		},
 	})
 	ui.onlyIn(bar, "rollPlay")
-	ui.onlyIn(ui.newBar("RollWonBar", { { "Menu", leave }, { "Again", getReady } }), "rollWon")
+	local wonBar, wonButtons = ui.newBar("RollWonBar", {
+		{ "Menu", leave },
+		{ "Again", getReady },
+		{
+			"Rematch",
+			function()
+				getReady()
+				go("Ghost")
+			end,
+		},
+	})
+	rematchButton = wonButtons[3]
+	ui.onlyIn(wonBar, "rollWon")
 
 	return {
 		close = close,
