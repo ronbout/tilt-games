@@ -260,8 +260,15 @@ function BallLook.dress(ball: Part, colors: any): ((Mood, Vector3) -> (), (any) 
 		faceBoard.Size = UDim2.fromScale(diameter * CANVAS, diameter * CANVAS)
 		earsBoard.Size = faceBoard.Size
 		earsMarker.CFrame = CFrame.new(ball.Position + heading * 0.1 * scale)
+		-- Seen from above, the screen's right and down are X and Z. From anywhere else, work them out.
+		local glance = Vector2.new(heading.X, heading.Z)
+		local camera = workspace.CurrentCamera
+		if facing ~= Vector3.yAxis and camera then
+			glance = Vector2.new(heading:Dot(camera.CFrame.RightVector), -heading:Dot(camera.CFrame.UpVector))
+			heading -= facing * heading:Dot(facing) -- or the face would sink into the ball
+		end
 		faceMarker.CFrame = CFrame.new(ball.Position + facing * (diameter / 2 + 0.1) + heading * 0.22 * scale)
-		face.lookToward(Vector2.new(heading.X, heading.Z))
+		face.lookToward(glance)
 		face.setMood(mood)
 	end
 	return update, setSkin

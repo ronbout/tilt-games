@@ -82,9 +82,13 @@ it. Paddle Up and Ball in a Cup were removed for this on 2026-12-31, after real 
 
 The home screen makes a card for every game by itself.
 
-**Experiments:** `TossTest` and `JumpCourse`. Remove each once a real game replaces it.
+**Experiments:** `TossTest`, `JumpCourse` and `RollTest`. Remove each once a real game replaces it.
+`RollTest` rolls down a track seen from behind the ball. `RollSettings` has the track as a list of straights and bends,
+plus the drive and the views; `RollTrack` builds it. Keep bends flat and change slope only on straights, or the ball
+hits small steps where the pieces meet.
 
-For a camera that looks at the ball from the side, set `ball.facing` so its face turns that way.
+For a camera that looks at the ball from the side or from behind, set `ball.facing` toward the camera so its face shows.
+`ball.popUp` takes the floor's height for games that aren't in the tray.
 
 ## Rules for saved progress
 
@@ -111,6 +115,8 @@ For a camera that looks at the ball from the side, set `ball.facing` so its face
 - Nobody finds a small calibrate link. Setup has to appear by itself.
 - A tilted start feels like a broken game, so check for flat first and always offer "Start anyway".
 - Lock the screen to portrait, or it rotates while you tilt.
+- Flat is for games seen from above. For a view along the ground, let the player hold the phone how they like and make
+  that "straight": `tilt.levelNow(false)` shortly after they tap Go. `true` would also tell the maze that angle is flat.
 - Measure the screen with `kit.ui.fullScreenSize()`. The camera's own size leaves out the notch area.
 - **Lift and toss games:** ask for a short, quick lift with both hands on the phone. Never ask for a throw,
   and never reward a harder movement beyond a gentle limit. On the first Android phone, comfortable lifts were 0.36 to 0.58 m/s and tilting never

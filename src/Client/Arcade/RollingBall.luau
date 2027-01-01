@@ -51,7 +51,7 @@ function RollingBall.new(skin: any, position: Vector3): any
 		end
 	end)
 
-	-- facing: the side its face is on. Up, for cameras that look down on it
+	-- facing: the side its face is on. Up, for cameras that look down on it; otherwise, toward the camera
 	local ball = { part = part, setSkin = setSkin, facing = Vector3.yAxis }
 	local turn = 0 -- changes whenever pending animations and delays should be dropped
 	local tween: Tween? = nil
@@ -97,17 +97,18 @@ function RollingBall.new(skin: any, position: Vector3): any
 		animation:Play()
 	end
 
-	-- Pops up out of a pad on the floor (y = 0), then the player has control
-	function ball.popUp(pad: Vector3, onReady: () -> ())
+	-- Pops up out of a pad on the floor, then the player has control. floor: its height, if it isn't the tray's 0
+	function ball.popUp(pad: Vector3, onReady: () -> (), floor: number?)
+		local height = floor or 0
 		ball.cancel()
 		part.Size = Vector3.one * 0.3
-		part.CFrame = CFrame.new(pad.X, 0, pad.Z)
+		part.CFrame = CFrame.new(pad.X, height, pad.Z)
 		part.Transparency = 0
 		part.CanCollide = true
 		Effects.ballAppears(pad)
 		animate(TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 			Size = Vector3.one * DIAMETER,
-			CFrame = CFrame.new(pad.X, DIAMETER / 2 + 0.05, pad.Z),
+			CFrame = CFrame.new(pad.X, height + DIAMETER / 2 + 0.05, pad.Z),
 		}, function()
 			part.Anchored = false
 			part.AssemblyLinearVelocity = Vector3.zero

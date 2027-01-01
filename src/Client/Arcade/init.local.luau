@@ -19,6 +19,7 @@ local JumpCourse = require(script:WaitForChild("JumpCourse")) :: any -- prototyp
 local LiftInput = require(script:WaitForChild("LiftInput")) :: any
 local PhoneSetup = require(script:WaitForChild("PhoneSetup")) :: any
 local RollingBall = require(script:WaitForChild("RollingBall")) :: any
+local RollTest = require(script:WaitForChild("RollTest")) :: any -- prototype
 local TiltInput = require(script:WaitForChild("TiltInput")) :: any
 local TossTest = require(script:WaitForChild("TossTest")) :: any -- prototype
 
@@ -206,6 +207,7 @@ local labKit = {
 	tilt = TiltInput,
 	lift = LiftInput,
 	phone = PhoneSetup,
+	showTray = showTray,
 	newBall = function(position: Vector3): any
 		local ball = RollingBall.new(skin, position)
 		table.insert(balls, ball)
@@ -221,6 +223,7 @@ local labKit = {
 	end,
 }
 local jumpCourse = JumpCourse.new(labKit)
+local rollTest = RollTest.new(labKit)
 local tossTest = TossTest.new(labKit)
 
 -- The home screen: a card for each game
@@ -235,6 +238,7 @@ end
 
 openHome = function()
 	jumpCourse.close()
+	rollTest.close()
 	if current then
 		clients[current.id].close()
 		current = nil
@@ -259,6 +263,7 @@ end
 local labRow = ArcadeUI.newMenuRow("Lab", 99, 44, "home")
 ArcadeUI.newColumns(labRow)
 local labs = {
+	{ "Roll test", rollTest.open },
 	{ "Jump test", jumpCourse.open },
 	{ "Lift test", tossTest.open },
 }
