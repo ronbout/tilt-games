@@ -5,6 +5,9 @@
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local RollSounds = require(script.Parent:WaitForChild("RollSounds")) :: any
 
 local CELL = 4 -- studs, the size of a terrain cell
 local CHUNK = 12 -- cells
@@ -13,6 +16,8 @@ local UNDER = 12 -- how far the ground goes down below its lowest place in a chu
 local STEP = 3 -- looks at every third spot when it only needs to be roughly right
 local SIDE_ROOM = 11 -- how far from the track's middle the sides of scattered things stay
 local SHADOW_REACH = 42 -- how far from the track things still cast shadows, which are the slowest thing to draw
+local FADE = 2 -- seconds for the sounds of the place to come in
+local STEPS_REACH = 90 -- studs at which an animal can't be heard running any more
 local BUDGET = 0.005 -- seconds of work in a frame
 local FLAT = Vector3.new(1, 0, 1)
 
@@ -248,13 +253,17 @@ function RollWorld.open(world: any, spots: { any }): any
 	end
 
 	-- Something that runs off over the ground when a ball comes near, and comes back once nobody is looking
-	-- direction: along the ground. how: { near, speed, hop (how high), stride (studs in a hop), far, turn (degrees) }
+	-- direction: along the ground. how: { near, speed, hop (how high), stride (studs in a hop), far, turn (degrees), steps (a sound) }
 	function build.runner(model: MeshPart, direction: Vector3, how: any)
 		local home = model.Position
 		local lift = home.Y - build.height(home.X, home.Z)
 		local gone = 0
 		local away = CFrame.lookAt(Vector3.zero, direction) * CFrame.Angles(0, math.rad(how.turn or 0), 0)
 		local still = model.CFrame.Rotation
+		local steps: AudioPlayer? = nil
+		if how.steps then
+			steps = RollSounds.newSound(how.steps, model, RollSounds.newSpeaker(model, STEPS_REACH), false)
+		end
 		table.insert(life, function(_, deltaTime, ball)
 			local distance = ((ball - home) * FLAT).Magnitude
 			if gone == 0 and distance > how.near then
@@ -266,12 +275,42 @@ function RollWorld.open(world: any, spots: { any }): any
 				end
 				return
 			end
+			local hops = math.floor(gone / how.stride)
 			gone += how.speed * deltaTime
+			if steps and math.floor(gone / how.stride) ~= hops then
+				RollSounds.replay(steps)
+			end
 			local point = home + direction * gone
 			local part = gone / how.stride % 1
 			local hop = 4 * how.hop * part * (1 - part)
 			local nod = CFrame.Angles((0.5 - part) * 0.35 * math.min(how.hop, 1), 0, 0)
 			model.CFrame = CFrame.new(point.X, build.height(point.X, point.Z) + lift + hop, point.Z) * away * nod
+		end)
+	end
+
+	-- Makes a model sing all the time. reach: studs at which it can't be heard any more
+	function build.singer(model: MeshPart, sound: string, reach: number)
+		local player = RollSounds.newSound(sound, model, RollSounds.newSpeaker(model, reach), true)
+		player:Play()
+		task.spawn(function()
+			while open and not player.IsReady do
+				task.wait(0.2)
+			end
+			player.TimePosition = math.random() * player.TimeLength -- so that they don't all call together
+		end)
+	end
+
+	-- Makes a model call now and then. from, to: seconds between calls
+	function build.caller(model: MeshPart, sound: string, reach: number, from: number, to: number)
+		local player = RollSounds.newSound(sound, model, RollSounds.newSpeaker(model, reach), false)
+		task.spawn(function()
+			while true do
+				task.wait(from + (to - from) * math.random())
+				if not open then
+					return
+				end
+				RollSounds.replay(player)
+			end
 		end)
 	end
 
@@ -348,6 +387,14 @@ function RollWorld.open(world: any, spots: { any }): any
 		weather = box
 	end
 
+	for _, name in world.sounds.air do
+		local player = RollSounds.newSound(name, folder, nil, true)
+		local full = player.Volume
+		player.Volume = 0
+		player:Play()
+		TweenService:Create(player, TweenInfo.new(FADE), { Volume = full }):Play()
+	end
+
 	-- What's seen past the edge of the ground
 	local middle = spots[math.round(#spots / 2)].frame.Position
 	local frame = CFrame.new(math.round(middle.X / CELL) * CELL, low - CELL / 2, math.round(middle.Z / CELL) * CELL)
@@ -374,6 +421,7 @@ function RollWorld.open(world: any, spots: { any }): any
 	end)
 
 	return {
+		sea = if world.sea then low else nil, -- how high the water is
 		isReady = function(): boolean
 			return ready
 		end,

@@ -92,6 +92,10 @@ pieces meet. To add a track, add a file to `Worlds` and its name to `RollSetting
 - Every surface has the same grip, whatever it looks like. Keep it that way, so that new looks don't change the feel.
 - Phones: reuse a few models many times, and only cast shadows near the track. Both places stay under 350,000 triangles
   and 200 draw calls. Check `Stats.SceneTriangleCount` and `SceneDrawcallCount` in a playtest after adding things.
+- `RollSounds` has every recording the tracks use, and each world picks from it in `sounds`. Recordings differ a lot in
+  loudness: measure a new one with an `AudioAnalyzer` and set its `volume` to match. Phone speakers barely play anything
+  below about 300 Hz, so choose higher recordings or speed low ones up.
+- A game can set `ball.onHit` on a `RollingBall` to know what it touched and how hard.
 Its Race button adds a computer's ball on a wider track. `RollRival` only decides how that ball tilts: it gets the same
 pushes as the player, and the bumps are real physics. Its pace and its shoves are in `RollSettings.race`.
 

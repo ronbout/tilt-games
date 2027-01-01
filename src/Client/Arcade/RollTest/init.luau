@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 
 local RollRival = require(script:WaitForChild("RollRival")) :: any
 local RollSettings = require(script:WaitForChild("RollSettings")) :: any
+local RollSounds = require(script:WaitForChild("RollSounds")) :: any
 local RollTrack = require(script:WaitForChild("RollTrack")) :: any
 local RollWorld = require(script:WaitForChild("RollWorld")) :: any
 
@@ -41,6 +42,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 	local trackIsWide = false
 	local choice = 1 -- which of RollSettings.tracks
 	local world: any = nil -- the place round the track
+	local sounds: any = nil -- the balls' sounds in that place
 	local worldChoice = 0
 	local spots: { any } = {}
 	local posts: { Vector3 } = {}
@@ -98,11 +100,13 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		if worldChoice ~= choice then
 			if world then
 				world.close()
+				sounds.close()
 			end
 			-- The place fits the wider track, and stays the same for both
 			local wide, wideSpots = RollTrack.build(place, race.wider)
 			wide:Destroy()
 			world = RollWorld.open(place, wideSpots)
+			sounds = RollSounds.open(place, world.sea, RollTrack.lineEvery(place))
 			worldChoice = choice
 		end
 		built, spots, finish = RollTrack.build(place, if racing then race.wider else 0)
@@ -208,7 +212,8 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		end
 		if world then
 			world.close()
-			world, worldChoice = nil, 0
+			sounds.close()
+			world, sounds, worldChoice = nil, nil, 0
 		end
 		kit.showTray(true)
 	end
@@ -415,6 +420,10 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		camera.CFrame = CFrame.lookAt(eye, watched + looking * seen.ahead + Vector3.new(0, drop, 0))
 		if world then
 			world.update(deltaTime, watched, camera.CFrame)
+			sounds.update(mine.ball, true, at, spots[at], deltaTime)
+			if rival then
+				sounds.update(rival.ball, false, rival.at, spots[rival.at], deltaTime)
+			end
 		end
 		mine.ball.facing = (eye - part.Position).Unit
 		if rival then

@@ -27,6 +27,7 @@ local Effects = {}
 local output = Instance.new("AudioDeviceOutput")
 output.Name = "GameAudioOutput"
 output.Parent = SoundService
+Effects.output = output -- for games with sounds of their own
 
 local function newPlayer(name: string, asset: string, volume: number, speed: number): AudioPlayer
 	local player = Instance.new("AudioPlayer")

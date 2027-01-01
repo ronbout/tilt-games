@@ -44,17 +44,18 @@ RollSettings.finishBefore = 40 -- how far from the very end the finish line is
 -- ReplicatedStorage.Assets.Roll around it.
 --   across: how wide the solid part is, for round things. box: its width and its length along the track, for the rest
 --   turn: degrees to turn the model so that it looks right from behind
+--   sound: what hitting it sounds like, from RollSounds
 RollSettings.obstacles = {
-	Snowman = { across = 3.4, scale = 0.85 },
-	Stump = { across = 3.2 },
-	Boulder = { across = 4 },
-	Bench = { box = Vector2.new(2.4, 6.6), turn = 90 },
-	TrashCan = { across = 2.4 },
-	Hydrant = { across = 1.8 },
-	IceCreamCart = { box = Vector2.new(3.4, 4.6) },
-	Bicycle = { box = Vector2.new(1.4, 6.4) },
-	SurfRack = { box = Vector2.new(2.6, 5.4), turn = 90, scale = 0.75 },
-	Umbrella = { across = 0.9 },
+	Snowman = { across = 3.4, scale = 0.85, sound = "soft" },
+	Stump = { across = 3.2, sound = "wood" },
+	Boulder = { across = 4, sound = "stone" },
+	Bench = { box = Vector2.new(2.4, 6.6), turn = 90, sound = "wood" },
+	TrashCan = { across = 2.4, sound = "metal" },
+	Hydrant = { across = 1.8, sound = "metal" },
+	IceCreamCart = { box = Vector2.new(3.4, 4.6), sound = "metal" },
+	Bicycle = { box = Vector2.new(1.4, 6.4), sound = "metal" },
+	SurfRack = { box = Vector2.new(2.6, 5.4), turn = 90, scale = 0.75, sound = "wood" },
+	Umbrella = { across = 0.9, sound = "wood" },
 }
 
 -- Each is a file in Worlds

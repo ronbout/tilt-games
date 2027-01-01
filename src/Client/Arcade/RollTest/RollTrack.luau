@@ -64,6 +64,7 @@ local function newObstacle(folder: Folder, base: CFrame, kind: string)
 		post.Shape = Enum.PartType.Cylinder
 	end
 	post.Transparency = 1
+	post:SetAttribute("Sound", shape.sound)
 end
 
 local function newFinish(folder: Folder, line: Spot, look: any)
@@ -95,6 +96,11 @@ local function newFinish(folder: Folder, line: Spot, look: any)
 		text.Parent = gui
 		gui.Parent = banner
 	end
+end
+
+-- How many spots apart the lines across the track are
+function RollTrack.lineEvery(world: any): number
+	return math.max(1, math.round(world.look.lineGap / SAMPLE_GAP))
 end
 
 -- world: one of the Worlds. wider: added to the width everywhere
@@ -187,7 +193,7 @@ function RollTrack.build(world: any, wider: number): (Folder, { Spot }, number)
 	end
 
 	-- Lines across the track, which show how fast the ball is going
-	local every = math.max(1, math.round(look.lineGap / SAMPLE_GAP))
+	local every = RollTrack.lineEvery(world)
 	for index = 1, #spots, every do
 		local spot = spots[index]
 		local line = if spot.open then look.openLine else look.line

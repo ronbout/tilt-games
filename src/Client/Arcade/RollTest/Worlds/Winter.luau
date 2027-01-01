@@ -61,6 +61,16 @@ local Winter = {
 		banner = { rgb(196, 40, 48), Material.Fabric },
 	},
 
+	-- What it sounds like, from RollSounds. ground: for landing on. air: always there
+	sounds = {
+		floor = "snow",
+		openFloor = "planks",
+		openJoint = "wood",
+		rail = "wood",
+		ground = "soft",
+		air = { "trees", "wind" },
+	},
+
 	light = {
 		ClockTime = 15.6,
 		GeographicLatitude = 30,
@@ -127,7 +137,7 @@ function Winter.fill(build: any)
 	for _, cabin in { { 0.2, 42, 250 }, { 0.55, -44, 75 }, { 0.93, 36, 235 } } do
 		local base = build.beside(cabin[1], cabin[2])
 		build.clear(base, 20)
-		build.put("Cabin", base, cabin[3], 1, 1.5)
+		build.caller(build.put("Cabin", base, cabin[3], 1, 1.5), "raven", 170, 5, 13)
 		local yard = build.beside(cabin[1] - 0.02, cabin[2] * 0.55)
 		build.clear(yard, 6)
 		build.put("Snowman", yard, random:NextNumber(0, 360), 1)
@@ -142,9 +152,9 @@ function Winter.fill(build: any)
 		model.CFrame = CFrame.lookAlong(model.Position, -outward.Unit)
 		build.runner(model, outward.Unit, how)
 	end
-	local deer = { near = 52, speed = 26, hop = 2.6, stride = 11, far = 75 }
-	local rabbit = { near = 34, speed = 15, hop = 1.5, stride = 4, far = 45 }
-	local fox = { near = 42, speed = 20, hop = 0.5, stride = 5, far = 60 }
+	local deer = { near = 52, speed = 26, hop = 2.6, stride = 11, far = 75, steps = "soft" }
+	local rabbit = { near = 34, speed = 15, hop = 1.5, stride = 4, far = 45, steps = "soft" }
+	local fox = { near = 42, speed = 20, hop = 0.5, stride = 5, far = 60, steps = "soft" }
 	animal("Deer", 0.1, 14, deer)
 	animal("Deer", 0.115, 19, deer, 0.75)
 	animal("Rabbit", 0.06, -12, rabbit)

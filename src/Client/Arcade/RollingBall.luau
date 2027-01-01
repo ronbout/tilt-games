@@ -41,6 +41,7 @@ function RollingBall.new(skin: any, position: Vector3, quiet: boolean?): any
 	part.Parent = workspace -- must be in Workspace before BindToCollisionSummaries
 	local updateLook, setSkin = BallLook.dress(part, skin)
 
+	local ball: any
 	local lastBuzz = 0
 	part:BindToCollisionSummaries(function(summaries: { any })
 		for _, hit in summaries do
@@ -49,11 +50,15 @@ function RollingBall.new(skin: any, position: Vector3, quiet: boolean?): any
 				lastBuzz = os.clock()
 				Effects.buzz()
 			end
+			if ball and ball.onHit then
+				ball.onHit(if hit.Part0 == part then hit.Part1 else hit.Part0, speed, math.abs(hit.Normal.Y) >= 0.5)
+			end
 		end
 	end)
 
 	-- facing: the side its face is on. Up, for cameras that look down on it; otherwise, toward the camera
-	local ball = { part = part, setSkin = setSkin, facing = Vector3.yAxis }
+	-- onHit: a game can set this to know what the ball touches: (the other part, studs/s into it, whether it's the ground)
+	ball = { part = part, setSkin = setSkin, facing = Vector3.yAxis, onHit = nil }
 	local turn = 0 -- changes whenever pending animations and delays should be dropped
 	local tween: Tween? = nil
 

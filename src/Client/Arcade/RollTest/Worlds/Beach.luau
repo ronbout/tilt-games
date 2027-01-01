@@ -77,6 +77,16 @@ local Beach = {
 		banner = { rgb(28, 150, 176), Material.Fabric },
 	},
 
+	sounds = {
+		floor = "sidewalk",
+		joint = "tick",
+		openFloor = "planks",
+		openJoint = "wood",
+		rail = "stone",
+		ground = "stone",
+		air = { "surf" },
+	},
+
 	light = {
 		ClockTime = 10.4,
 		GeographicLatitude = 20,
@@ -187,6 +197,9 @@ function Beach.fill(build: any)
 		local _, frame = build.beside(index / 12.5, 0)
 		local middle = frame * Vector3.new(random:NextNumber(-34, 4), random:NextNumber(15, 30), 0)
 		local gull = build.put("Gull", middle, 0, random:NextNumber(0.8, 1.1))
+		if index % 3 == 2 then
+			build.singer(gull, "gulls", 130)
+		end
 		build.circler(gull, middle, random:NextNumber(14, 30), random:NextNumber(11, 16), random:NextNumber(0, 6))
 	end
 
