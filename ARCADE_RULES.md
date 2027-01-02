@@ -118,7 +118,8 @@ pushes as the player, and the bumps are real physics. Its pace and its shoves ar
 
 **Feel tests:** `FeelTests` holds plain tests of ideas for the race plan, a file each: `DropTest` (a long, steep downhill) and
 `PackTest` (five computer marbles), which `TestRoll` runs with `RollTest`'s track, place, sounds and pushes, `WakeTest` (learning the
-phone's directions by playing) and `LobbyTest` (a pinball table for picking a game).
+phone's directions by playing) and `LobbyTest` (rolling around inside a giant
+pinball machine to pick a game; `LobbyPlace` builds it and `ChunkyUI` has its buttons).
 - They report nothing to the server. Keep it so, or they'd mix into the real tracks' charts.
 - Flat ground tops out near 29 studs/s and a 22 degree slope near 116 (measured in Studio). Speed has to come from slopes.
 - After real speed, leave 40 studs between rows of posts, or there's no time to steer.
@@ -131,6 +132,10 @@ phone's directions by playing) and `LobbyTest` (a pinball table for picking a ga
   Players found its force right in v93, so don't change it without a reason.
 - **Flying off:** `FlyOff` makes the flight higher and slower than real. The camera and the race carry on. A close-up was tried in v93
   and taken out, because it broke up the action.
+- **The lobby is a 3D place** seen from close behind the marble, as if it were an avatar. The pinball parts are mostly for show, with one
+  gentle nudge from a bumper. Keep the ways to the portals clear, and keep tall things out from under the camera. A flat table seen
+  from above was tried in v96 and looked 20 years out of date.
+- **Buttons:** `ChunkyUI` is a first go at a new look (glossy, gold-edged, sinks when pressed). Only the lobby uses it so far.
 - **Learning the phone:** `TipLearner` works out the axes from two tips. One tip the wrong way shows, because "away" is always a quarter
   turn to the left of "right". Two don't, so there must always be a check afterwards and a way to start over.
 - **Tests seen from above:** use `PlainLight`. The usual noon light bleaches flat, smooth floors.
