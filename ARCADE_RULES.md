@@ -121,6 +121,17 @@ pushes as the player, and the bumps are real physics. Its pace and its shoves ar
 - They report nothing to the server. Keep it so, or they'd mix into the real tracks' charts.
 - Flat ground tops out near 29 studs/s and a 22 degree slope near 116 (measured in Studio). Speed has to come from slopes.
 - After real speed, leave 40 studs between rows of posts, or there's no time to steer.
+- **Leaning bends:** a track section with `turn`, `radius` and `bank` leans in and can go downhill (`BankedBend` has the shape). At about
+  95 studs/s a marble catches on the seams between small pieces and is thrown into the air, so what's seen there isn't solid. Each
+  marble rolls on its own invisible, seamless piece that `BankFloor` moves along under it. Only `TestRoll` does that so far: a real
+  track needs the same before it can have such a bend.
+- **Bumps:** `BumpRules` adds a kick on top of the physics, which hardly moves a marble. Whoever drives into the other wins, and the
+  other can hardly steer for half a second. Bumping someone off the track is meant to be a main strategy.
+- **Flying off:** `FlyOff` shows the close-up. When the player knocks a marble off, the others are held still meanwhile. That only works
+  because they're all on one device: live races between phones will need something else.
+- **Checkpoints:** a section counts only once a marble has rolled 3 studs onto it (`RollCheckpoint`, also used by `RollTest`). Brushing
+  past it while falling off a bridge doesn't.
+- **Vibration:** the tests use `Effects.buzz(strength)`, so light bumps buzz less, and a light tick for every line crossed at speed.
 - `PackDriver` works out a sensible speed from a track's slopes and bends, so it can drive any track. Its characters' paces
   (`SLOWEST`, `FASTEST`) set how hard the race is, and `CATCH_UP` how much it bends toward the player.
 - The results show frames a second, because only a real phone can answer that.

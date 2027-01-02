@@ -70,9 +70,34 @@ local haptic = Instance.new("HapticEffect")
 haptic.Type = Enum.HapticEffectType.GameplayCollision
 haptic.Parent = workspace
 
--- A short buzz, on phones that can
-function Effects.buzz()
-	haptic:Play()
+-- A buzz whose strength can be chosen. seconds: how long it takes to die down
+local function newSoftHaptic(seconds: number): (number) -> ()
+	local soft = Instance.new("HapticEffect")
+	soft.Type = Enum.HapticEffectType.Custom
+	soft.Parent = workspace
+	return function(strength: number)
+		soft:SetWaveformKeys({
+			FloatCurveKey.new(0, strength, Enum.KeyInterpolationMode.Linear),
+			FloatCurveKey.new(seconds * 1000, 0, Enum.KeyInterpolationMode.Linear),
+		})
+		soft:Play()
+	end
+end
+local softBuzz = newSoftHaptic(0.12)
+local tick = newSoftHaptic(0.04)
+
+-- A short buzz, on phones that can. strength: 0 to 1, or nil for the usual one
+function Effects.buzz(strength: number?)
+	if strength then
+		softBuzz(strength)
+	else
+		haptic:Play()
+	end
+end
+
+-- A very short, light one, for playing many in a row
+function Effects.hapticTick(strength: number)
+	tick(strength)
 end
 
 -- A flat ring of light that spreads out and fades

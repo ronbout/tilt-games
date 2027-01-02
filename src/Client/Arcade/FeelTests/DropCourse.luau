@@ -1,5 +1,5 @@
 --!strict
--- A plain course that is mostly one long, steep downhill. It has the same shape as a file in RollTest's Worlds, except
+-- A plain course that is mostly one long, steep downhill, with bends that lean like a rollercoaster's. It has the same shape as a file in RollTest's Worlds, except
 -- that it makes its own simple place with `dress` and `open` instead of using RollWorld.
 
 local Lighting = game:GetService("Lighting")
@@ -9,26 +9,29 @@ local rgb = Color3.fromRGB
 local DropCourse = {
 	name = "Big drop",
 
-	-- See Worlds/Winter. Straights only, because bends have to be flat
+	-- See Worlds/Winter. A bend with a `bank` leans in by that many degrees, and can go downhill: see BankedBend
 	sections = {
 		{ ahead = 24, width = 18, rails = "both", safe = true },
 		{ ahead = 40, down = 6, width = 18, rails = "both" },
-		{ ahead = 430, down = 22, width = 18, rails = "both", safe = true },
-		{ ahead = 50, down = 10, width = 18, rails = "both" },
-		{ ahead = 270, width = 18, rails = "both", safe = true },
+		{ ahead = 130, down = 22, width = 18, rails = "both", safe = true },
+		{ turn = 75, radius = 130, bank = 26, width = 18, rails = "both" },
+		{ ahead = 160, down = 22, width = 18, rails = "none", safe = true },
+		{ turn = -120, radius = 120, bank = 28, width = 18, rails = "both", safe = true },
+		{ ahead = 60, down = 24, width = 18, rails = "both" },
+		{ turn = 80, radius = 115, bank = 28, width = 18, rails = "both", safe = true },
+		{ ahead = 60, down = 10, width = 18, rails = "both" },
+		{ ahead = 90, width = 18, rails = "none", safe = true },
+		{ ahead = 190, width = 18, rails = "both", safe = true },
 	} :: { any },
 
 	-- Things to steer round: { studs from the start, how far across from -1 to 1 }
 	posts = {
-		-- On the way down, one at a time and far apart
-		{ 270, -0.4 },
-		{ 390, 0.4 },
-		-- At the bottom, closer together
-		{ 655, -0.6 },
-		{ 655, 0.6 },
-		{ 695, 0 },
-		{ 735, 0.6 },
-		{ 735, -0.6 },
+		-- On the first slope
+		{ 150, -0.4 },
+		-- At the bottom
+		{ 1380, -0.6 },
+		{ 1380, 0.6 },
+		{ 1425, 0 },
 	},
 
 	look = {
@@ -52,7 +55,7 @@ local PILLAR_GAP = 15 -- studs between the pillars beside the track
 local PILLAR_OUT = 3 -- how far past the track's edge they stand
 local PILLAR_HIGH = 11
 local ARCH_EVERY = 5 -- pillars
-local GROUND_WIDE, GROUND_LONG, GROUND_BELOW = 260, 24, 4
+local GROUND_WIDE, GROUND_LONG, GROUND_BELOW = 120, 24, 14
 
 local function newPart(parent: Instance, name: string, size: Vector3, frame: CFrame, color: Color3): Part
 	local part = Instance.new("Part")
@@ -78,6 +81,11 @@ function DropCourse.dress(folder: Instance, spots: { any })
 		end
 		return spots[index].frame * CFrame.new(0, 0, spots[index].along - along)
 	end
+	-- The same without the lean
+	local function levelAt(along: number): CFrame
+		local frame = frameAt(along)
+		return CFrame.lookAlong(frame.Position, frame.LookVector)
+	end
 	local long = spots[#spots].along
 	local half = spots[1].width / 2
 
@@ -93,11 +101,11 @@ function DropCourse.dress(folder: Instance, spots: { any })
 	local count = 0
 	for along = 30, long, PILLAR_GAP do
 		count += 1
-		local base = frameAt(along)
+		local base = levelAt(along)
 		local color = if count % 2 == 0 then rgb(255, 205, 70) else rgb(60, 190, 255)
 		for _, side in { -1, 1 } do
-			local frame = base * CFrame.new(side * (half + PILLAR_OUT), PILLAR_HIGH / 2 - 2, 0)
-			newPart(folder, "Pillar", Vector3.new(1.6, PILLAR_HIGH + 4, 1.6), frame, color)
+			local frame = base * CFrame.new(side * (half + PILLAR_OUT), PILLAR_HIGH / 2 - 7, 0)
+			newPart(folder, "Pillar", Vector3.new(1.6, PILLAR_HIGH + 14, 1.6), frame, color)
 		end
 		if count % ARCH_EVERY == 0 then
 			local arch = Vector3.new((half + PILLAR_OUT) * 2 + 1.6, 1.6, 1.6)
@@ -108,9 +116,10 @@ function DropCourse.dress(folder: Instance, spots: { any })
 	count = 0
 	for along = -GROUND_LONG * 4, long + GROUND_LONG * 8, GROUND_LONG do
 		count += 1
-		local frame = frameAt(along + GROUND_LONG / 2) * CFrame.new(0, -GROUND_BELOW, 0)
+		local below = GROUND_BELOW + count % 2 * 0.4 -- they overlap in the bends
+		local frame = levelAt(along + GROUND_LONG / 2) * CFrame.new(0, -below, 0)
 		local color = if count % 2 == 0 then rgb(104, 176, 96) else rgb(86, 156, 80)
-		newPart(folder, "Ground", Vector3.new(GROUND_WIDE, 1, GROUND_LONG + 1), frame, color)
+		newPart(folder, "Ground", Vector3.new(GROUND_WIDE, 1, GROUND_LONG * 1.5), frame, color)
 	end
 end
 

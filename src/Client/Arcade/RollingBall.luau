@@ -10,6 +10,7 @@ local Effects = require(script.Parent:WaitForChild("Effects")) :: any
 
 local DIAMETER = 3
 local BUZZ_MIN_SPEED = 12
+local HARD_HIT = 45 -- studs/s that buzzes the most, for a ball with softBuzz
 local FLAT = Vector3.new(1, 0, 1)
 
 local RollingBall = {}
@@ -48,7 +49,7 @@ function RollingBall.new(skin: any, position: Vector3, quiet: boolean?): any
 			local speed = math.abs(hit.RelativeVelocity:Dot(hit.Normal))
 			if not quiet and math.abs(hit.Normal.Y) < 0.5 and speed > BUZZ_MIN_SPEED and os.clock() - lastBuzz > 0.1 then
 				lastBuzz = os.clock()
-				Effects.buzz()
+				Effects.buzz(if ball and ball.softBuzz then math.clamp(speed / HARD_HIT, 0.25, 1) else nil)
 			end
 			if ball and ball.onHit then
 				ball.onHit(if hit.Part0 == part then hit.Part1 else hit.Part0, speed, math.abs(hit.Normal.Y) >= 0.5)
@@ -58,7 +59,8 @@ function RollingBall.new(skin: any, position: Vector3, quiet: boolean?): any
 
 	-- facing: the side its face is on. Up, for cameras that look down on it; otherwise, toward the camera
 	-- onHit: a game can set this to know what the ball touches: (the other part, studs/s into it, whether it's the ground)
-	ball = { part = part, setSkin = setSkin, facing = Vector3.yAxis, onHit = nil }
+	-- softBuzz: a game can set this to make light bumps buzz less than hard ones
+	ball = { part = part, setSkin = setSkin, facing = Vector3.yAxis, onHit = nil, softBuzz = false }
 	local turn = 0 -- changes whenever pending animations and delays should be dropped
 	local tween: Tween? = nil
 
@@ -147,7 +149,7 @@ function RollingBall.new(skin: any, position: Vector3, quiet: boolean?): any
 		return ((part.Position - other.Position) * FLAT).Magnitude
 	end
 
-	-- The game can replace this: returns "happy", "worried", "shocked" or "cheering"
+	-- The game can replace this: returns "happy", "worried", "shocked", "agape" or "cheering"
 	function ball.getMood(): string
 		return "happy"
 	end

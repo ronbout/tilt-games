@@ -2,7 +2,7 @@
 -- The ball's character: colors, a stripe that rolls with it, and a face that always looks up at the player,
 -- with the skin's features (ears, fangs, sprinkles) around it.
 
-export type Mood = "happy" | "worried" | "shocked" | "cheering"
+export type Mood = "happy" | "worried" | "shocked" | "cheering" | "agape"
 export type Face = { setMood: (Mood) -> (), lookToward: (Vector2) -> () }
 
 local BallLook = {}
@@ -119,7 +119,11 @@ local function buildFace(parent: Instance, skin: any): Face
 		smile.Visible = smiling
 		gasp.Visible = not smiling
 		smile.Size = if mood == "cheering" then UDim2.fromScale(0.54, 0.28) else UDim2.fromScale(0.44, 0.21)
-		gasp.Size = if mood == "shocked" then UDim2.fromScale(0.28, 0.32) else UDim2.fromScale(0.18, 0.18)
+		gasp.Size = if mood == "agape"
+			then UDim2.fromScale(0.42, 0.44)
+			elseif mood == "shocked" then UDim2.fromScale(0.28, 0.32)
+			else UDim2.fromScale(0.18, 0.18)
+		gasp.Position = UDim2.fromScale(0.5, if mood == "agape" then 0.8 else 0.77)
 		for _, eye in eyes do
 			eye.Size = if smiling then UDim2.fromScale(0.33 * wide, 0.44) else UDim2.fromScale(0.37 * wide, 0.52)
 		end

@@ -9,7 +9,8 @@ local LANES = 9 -- places across the track it chooses between
 local POST_ROOM = 2.4 -- how far its middle stays from the side of a post
 local PASS_ROOM = 3.8 -- how far to the side it passes another marble
 local BESIDE = 4 -- studs ahead or behind that count as side by side
-local SHOVE_REACH = 7 -- how far to the side it goes for a shove
+local SHOVE_REACH = 9 -- how far to the side it goes for a shove
+local SHOVE_THROUGH = 5 -- how far past the other one it aims, so that it arrives with some speed
 local CORNERING, BRAKING = 22, 12 -- studs/s^2, for working out a sensible speed
 local EFFORT = 0.9 -- how much of a full push a sensible speed takes
 local SLOWEST, FASTEST = 0.77, 0.95 -- the characters' paces, as shares of a sensible speed
@@ -37,7 +38,8 @@ function PackDriver.speeds(spots: { any }, drive: any): { number }
 		speed = math.sqrt(math.max(speed * speed + 2 * gain * long, 100))
 		local bend = math.abs(bendAt(spots, index))
 		if bend > 1e-3 then
-			speed = math.min(speed, math.sqrt(CORNERING / bend))
+			local banked = workspace.Gravity * math.abs(spot.frame.RightVector.Y) * GRIP -- a leaning bend holds the ball in
+			speed = math.min(speed, math.sqrt((CORNERING + banked) / bend))
 		end
 		speeds[index] = speed
 	end
@@ -60,6 +62,7 @@ function PackDriver.characters(count: number): { any }
 			phase = math.random() * 10,
 			shoveEvery = 2.2 + 2 * math.random(),
 			shoveFor = 0.5 + 0.5 * math.random(),
+			bold = index % 2 == 0, -- always tries to knock others off where there's no rail
 		}
 	end
 	Random.new():Shuffle(characters)
@@ -119,8 +122,12 @@ function PackDriver.think(course: any, drive: any, racer: any, racers: { any }, 
 			local at = spot.frame:PointToObjectSpace(otherPart.Position)
 			local ahead = place.Z - at.Z -- how far the other one is in front
 			if math.abs(ahead) < BESIDE then
-				if shoving and math.abs(at.X - place.X) < SHOVE_REACH then
-					goal = at.X + (if at.X > place.X then 2 else -2)
+				local toward = if at.X > place.X then 1 else -1
+				-- Where there's no rail, go for the one nearer the edge, and keep clear of the one that could do the same
+				local toEdge = at.X * toward > 0 and math.abs(at.X) > math.abs(place.X)
+				local wants = if spot.open then toEdge and (shoving or character.bold) else shoving
+				if wants and math.abs(at.X - place.X) < SHOVE_REACH then
+					goal = at.X + toward * SHOVE_THROUGH
 				end
 			elseif ahead > 0 and ahead < 14 then
 				local closing = speed + spot.frame:VectorToObjectSpace(otherPart.AssemblyLinearVelocity).Z
@@ -135,7 +142,8 @@ function PackDriver.think(course: any, drive: any, racer: any, racers: { any }, 
 	local favor = math.clamp(1 - (racer.along - player.along) * CATCH_UP, EASIEST, HARDEST)
 	local wanted = course.speeds[racer.at] * character.pace * favor
 	local turning = bendAt(spots, racer.at) * speed * speed
-	local sideways = ((goal - place.X) * PULL - moving.X * CALM + turning) / (drive.sideways * GRIP)
+	local leaning = -workspace.Gravity * spot.frame.RightVector.Y -- how hard a leaning track already pulls it to the right
+	local sideways = (((goal - place.X) * PULL - moving.X * CALM + turning) / GRIP - leaning) / drive.sideways
 	sideways = math.clamp(sideways, -1, 1)
 	local most = math.sqrt(1 - sideways * sideways)
 	local slope = workspace.Gravity * -spot.frame.LookVector.Y

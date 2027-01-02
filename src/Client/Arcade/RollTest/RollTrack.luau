@@ -1,14 +1,18 @@
 --!strict
 -- Builds a track from the sections in one of the Worlds, and remembers where its middle line runs.
--- Slopes only change across a straight seam and bends are flat, so neighboring pieces always meet without a step.
+-- Slopes only change across a straight seam and plain bends are flat, so neighboring slabs always meet without a step.
+-- A bend with a `bank` leans in and can go downhill. It's made of triangles instead, which can
+-- only be looked at: see BankedBend, and BankFloor for what marbles roll on there.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BankedBend = require(script.Parent:WaitForChild("BankedBend")) :: any
 local RollSettings = require(script.Parent:WaitForChild("RollSettings")) :: any
 
 local THICK = 2
 local RAIL_HIGH, RAIL_THICK = 1.5, 1
 local BARRIER_HIGH = 3 -- as high as the ball, so that it can't hop over
+local OUTSIDE_HIGH = 3 -- the rail on the outside of a banked bend, which fast balls lean on
 local BEND_STEP = 5 -- degrees
 local SLOPE_STEP = 2.5 -- degrees
 local SLOPE_PIECE = 3 -- studs
@@ -18,8 +22,8 @@ local START = Vector3.new(0, 120, 0)
 local GRIP = PhysicalProperties.new(Enum.Material.SmoothPlastic) -- every surface feels the same, whatever it looks like
 
 -- One spot on the middle line. frame: on the surface, with -Z pointing along the track. along: studs from the start
--- safe: the spot to come back to
-export type Spot = { frame: CFrame, along: number, width: number, open: boolean, safe: number }
+-- safe: the spot to come back to. bank: only in a bend that leans, how high its rails are, { left, right }
+export type Spot = { frame: CFrame, along: number, width: number, open: boolean, safe: number, bank: any? }
 
 local RollTrack = {}
 
@@ -120,7 +124,15 @@ function RollTrack.build(world: any, wider: number): (Folder, { Spot }, number)
 		return CFrame.new(position) * CFrame.Angles(0, math.rad(-heading), 0) * CFrame.Angles(math.rad(-slope), 0, 0)
 	end
 
-	local function newRail(frame: CFrame, long: number)
+	-- high: only for the rails of a bend that leans, which aren't solid
+	local function newRail(frame: CFrame, long: number, high: number?)
+		if high then
+			local tall = high + THICK
+			newPart(folder, "Rail", Vector3.new(RAIL_THICK, tall, long), frame * CFrame.new(0, (high - RAIL_HIGH) / 2, 0), look.rail, false)
+			local cap = frame * CFrame.new(0, high - RAIL_HIGH + (RAIL_HIGH + THICK) / 2, 0)
+			newPart(folder, "RailTop", Vector3.new(RAIL_THICK + 0.5, 0.3, long), cap, look.railTop, false)
+			return
+		end
 		local box = newPart(folder, "Rail", Vector3.new(RAIL_THICK, RAIL_HIGH + THICK, long), frame, look.rail, true)
 		if look.logs then
 			box.Transparency = 1
@@ -180,12 +192,58 @@ function RollTrack.build(world: any, wider: number): (Folder, { Spot }, number)
 		position = frame * Vector3.new(0, 0, -length)
 	end
 
+	-- Lays a bend that leans in, and moves to its far end
+	local function layBanked(section: any)
+		local width = section.width + wider
+		local half = width / 2
+		local open = section.rails ~= "both"
+		local frames, piece, nextHeading, nextSlope = BankedBend.frames(section, position, heading, slope)
+		for index = 1, #frames - 1 do
+			local here, there = frames[index], frames[index + 1]
+			local hereLeft, hereRight = here * Vector3.new(-half, 0, 0), here * Vector3.new(half, 0, 0)
+			local thereLeft, thereRight = there * Vector3.new(-half, 0, 0), there * Vector3.new(half, 0, 0)
+			for _, corners in { { hereLeft, hereRight, thereLeft }, { hereRight, thereRight, thereLeft } } do
+				for _, wedge in BankedBend.wedges(corners[1], corners[2], corners[3], THICK, here.UpVector) do
+					local part = Instance.new("WedgePart")
+					part.Name = "Floor"
+					part.Anchored = true
+					part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
+					part.Size, part.CFrame = wedge[1], wedge[2]
+					local floor = if open then look.openFloor else look.floor
+					part.Color, part.Material = floor[1], floor[2] or Enum.Material.SmoothPlastic
+					part.Parent = folder
+				end
+			end
+			local bank = {}
+			for _, side in { -1, 1 } do
+				local from = if side < 0 then hereLeft else hereRight
+				local to = if side < 0 then thereLeft else thereRight
+				local outside = side == -math.sign(section.turn)
+				local along = CFrame.lookAt((from + to) / 2, to, here.UpVector:Lerp(there.UpVector, 0.5))
+				local long = (to - from).Magnitude
+				if section.rails == "both" or (section.rails == "outside" and outside) then
+					local rail = along * CFrame.new(side * RAIL_THICK / 2, (RAIL_HIGH - THICK) / 2, 0)
+					local high = if outside then OUTSIDE_HIGH else RAIL_HIGH
+					newRail(rail, long + 0.1, high)
+					bank[if side < 0 then "left" else "right"] = high
+				else
+					newPart(folder, "Edge", Vector3.new(0.7, 0.06, long), along * CFrame.new(-side * 0.35, 0, 0), look.edge, false)
+				end
+			end
+			table.insert(spots, { frame = here, along = laid, width = width, open = open, safe = safe, bank = bank })
+			laid += piece
+		end
+		position, heading, slope = frames[#frames].Position, nextHeading, nextSlope
+	end
+
 	newBarrier(facing(), world.sections[1].width + wider + RAIL_THICK * 2)
 	for _, section in world.sections do
 		if section.safe then
 			safe = #spots + 1
 		end
-		if section.turn then
+		if section.bank then
+			layBanked(section)
+		elseif section.turn then
 			assert(slope == 0, "Bends have to come after a flat straight")
 			local pieces = math.ceil(math.abs(section.turn) / BEND_STEP)
 			local step = section.turn / pieces
@@ -217,7 +275,8 @@ function RollTrack.build(world: any, wider: number): (Folder, { Spot }, number)
 	for index = 1, #spots, every do
 		local spot = spots[index]
 		local line = if spot.open then look.openLine else look.line
-		newPart(folder, "Line", Vector3.new(spot.width - 1.4, 0.04, look.lineWide), spot.frame, line, false)
+		local high = if spot.bank then 0.2 else 0.04 -- where a bend twists, a thin one would sink into it
+		newPart(folder, "Line", Vector3.new(spot.width - 1.4, high, look.lineWide), spot.frame, line, false)
 	end
 	-- A wall to stop at
 	newRail(facing() * CFrame.new(0, (RAIL_HIGH - THICK) / 2, -0.5) * CFrame.Angles(0, math.pi / 2, 0), spots[#spots].width + 2)

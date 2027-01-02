@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local RollCheckpoint = require(script:WaitForChild("RollCheckpoint")) :: any
 local RollGhost = require(script:WaitForChild("RollGhost")) :: any
 local RollRecording = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Arcade"):WaitForChild("RollRecording")) :: any
 local RollRival = require(script:WaitForChild("RollRival")) :: any
@@ -35,9 +36,9 @@ local BUMP_SPEED, HARD_BUMP = 2, 20 -- studs/s. Anything gentler is just touchin
 
 type Mode = "Alone" | "Race" | "Ghost"
 
--- at: the spot on the track nearest the ball. side: which side it starts on. lean: its tilt, smoothed
+-- at: the spot on the track nearest the ball. safe: the spot it comes back to. side: which side it starts on. lean: its tilt, smoothed
 -- offFor: seconds it has been off the track
-type Racer = { ball: any, at: number, side: number, lean: Vector3, down: boolean, mood: string, offFor: number, finishedAt: number? }
+type Racer = { ball: any, at: number, safe: number, side: number, lean: Vector3, down: boolean, mood: string, offFor: number, finishedAt: number? }
 
 local RollTest = {}
 
@@ -142,7 +143,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 	end
 
 	local function newRacer(ball: any, side: number): Racer
-		local racer: Racer = { ball = ball, at = 1, side = side, lean = Vector3.zero, down = false, mood = "happy", offFor = 0, finishedAt = nil }
+		local racer: Racer = { ball = ball, at = 1, safe = 1, side = side, lean = Vector3.zero, down = false, mood = "happy", offFor = 0, finishedAt = nil }
 		function ball.getMood(): string
 			return racer.mood
 		end
@@ -209,7 +210,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		if rival then
 			rival.ball.hide()
 		end
-		(me :: Racer).at = START_SPOT
+		(me :: Racer).at, (me :: Racer).safe = START_SPOT, 1
 		lookAt(START_SPOT)
 		local best = bestRun()
 		local last = if best then string.format("Your ghost is your fastest run: %.1fs", best.seconds) else "Ready? Tap Alone, Race or Ghost."
@@ -229,7 +230,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		rival = rival or newRacer(kit.newRival(spots[START_SPOT].frame.Position), 1)
 		local other = rival :: Racer
 		other.ball.setSkin(skin)
-		other.down, other.finishedAt = false, nil
+		other.down, other.finishedAt, other.safe = false, nil, 1
 		closing, touching = 0, false
 		appear(other, START_SPOT, function() end)
 		appear(me :: Racer, START_SPOT, function()
@@ -312,7 +313,8 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 
 	-- The spot a fallen ball comes back to
 	local function safeSpot(racer: Racer): number
-		return math.max(spots[racer.at].safe, START_SPOT) -- clear of the barrier behind the start
+		local spot = RollCheckpoint.backTo(spots, racer.safe, racer.at)
+		return math.max(spot, START_SPOT) -- clear of the barrier behind the start
 	end
 
 	local function fall(racer: Racer)
@@ -412,6 +414,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 			at -= 1
 		end
 		racer.at = at
+		racer.safe = RollCheckpoint.reach(spots, racer.safe, at, position)
 	end
 
 	-- How far the player is ahead of the ghost, or behind it: the time between them at the same place on the track.

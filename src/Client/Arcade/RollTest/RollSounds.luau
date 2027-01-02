@@ -29,6 +29,7 @@ local LIBRARY = {
 	soft = { id = 9113469691, from = 0.38, to = 0.75, volume = 0.7 },
 	tick = { id = 9117374026, from = 0, to = 0, volume = 2.4, speed = 0.6 },
 	splash = { id = 9120585252, from = 0, to = 0, volume = 1.6 },
+	whistle = { id = 9113041580, from = 0, to = 0, volume = 0.8 }, -- a whistle winding down, for flying off
 	-- In the air
 	wind = { id = 9114057104, from = 0, to = 0, volume = 9 },
 	trees = { id = 9116258071, from = 0, to = 24, volume = 9 },

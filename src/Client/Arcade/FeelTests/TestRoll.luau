@@ -5,8 +5,12 @@
 
 local RunService = game:GetService("RunService")
 
+local BumpRules = require(script.Parent:WaitForChild("BumpRules")) :: any
+local FlyOff = require(script.Parent:WaitForChild("FlyOff")) :: any
 local PackDriver = require(script.Parent:WaitForChild("PackDriver")) :: any
 local rollTest = script.Parent.Parent:WaitForChild("RollTest")
+local BankFloor = require(rollTest:WaitForChild("BankFloor")) :: any
+local RollCheckpoint = require(rollTest:WaitForChild("RollCheckpoint")) :: any
 local RollSettings = require(rollTest:WaitForChild("RollSettings")) :: any
 local RollSounds = require(rollTest:WaitForChild("RollSounds")) :: any
 local RollTrack = require(rollTest:WaitForChild("RollTrack")) :: any
@@ -24,17 +28,25 @@ local START_SPOT = 3
 local STOPPING = 3 -- drag for a marble that's done
 -- When a marble is off the track, the same as in RollTest
 local FALLEN, BESIDE_TRACK, PAST_END, SUNK, STRANDED_SECONDS = 5, 2.5, 2, 0.6, 1
+local OVER_EDGE = 1 -- studs past an edge without a rail at which a marble is sure to go over
 local WORRY = 2
 local STUCK_SPEED, STUCK_SECONDS = 2.5, 2 -- a computer marble this slow for this long is put back
 -- The start: rows of two, with the player in the last one
 local ROW_GAP, ROW_ACROSS = 4.5, 3.2
 local CLEAR = 3.6 -- studs between marbles when one is put back
-local BUMP_SPEED, HARD_BUMP = 2, 20 -- studs/s
+local CREDIT_SECONDS = 2.5 -- a marble that goes over this soon after a bump was knocked off
+-- How much longer a computer marble is gone after its flight. More if the race waited for the flight, or it would cost nothing
+local GONE, GONE_WAITED = 0.3, 1.2
+local HEARD = 45 -- studs at which bumps between other marbles can be heard
+local CAMERA_LEAN = 0.4 -- how much of a bend's lean the camera takes on
+-- The phone ticks lightly for every line across the track, which comes on gently as the marble speeds up
+local TICK_EVERY, TICK_FROM, TICK_FULL, TICK_MOST = 12, 40, 110, 0.4 -- studs, studs/s, studs/s, strength
 local LANES = { -0.8, 0.8, -0.35, 0.35, 0 }
 
 type Racer = {
 	ball: any,
 	at: number, -- the nearest spot on the track
+	safe: number, -- the spot it comes back to, from RollCheckpoint
 	along: number, -- studs from the start
 	lean: Vector3, -- its tilt, smoothed
 	down: boolean,
@@ -44,6 +56,11 @@ type Racer = {
 	lane: number, -- the side it keeps to, from -1 to 1. Not for the player
 	character: any, -- from PackDriver. Not for the player
 	finishedAt: number?,
+	name: string, -- its skin's. Not for the player
+	-- Set by BumpRules
+	dazedUntil: number,
+	hitBy: any,
+	hitAt: number,
 }
 
 local function ordinal(place: number): string
@@ -72,12 +89,16 @@ function TestRoll.new(kit: any, test: any): any
 	local state: "closed" | "ready" | "settling" | "popping" | "counting" | "rolling" | "falling" | "won" = "closed"
 	local round = 0 -- changes whenever a delayed step should be dropped
 	local startedAt: number? = nil
-	local falls, bumps, fastest = 0, 0, 0
+	local falls, bumps, knockedOff, fastest = 0, 0, 0, 0
 	local arrived = 0 -- how far the camera has come in after the finish, from 0 to 1
 	local facing = -Vector3.zAxis -- along the track, slope included, smoothed
 	local hop = BALL_RADIUS -- how high the marble is above the track, smoothed
 	local watched = Vector3.zero
-	local closings: { number } = {} -- how fast each rival and the player were coming together, a moment ago
+	local lean = 0 -- the camera's, in radians
+	local lastTick = 0
+	local rules = BumpRules.new()
+	local fly = FlyOff.new()
+	local floors: any = nil -- from BankFloor
 	local frames: { number } = {} -- seconds each took
 
 	local label = ui.newLabel("TestStatus", "", 20, Enum.Font.GothamBold, ui.gui)
@@ -98,6 +119,7 @@ function TestRoll.new(kit: any, test: any): any
 		local racer: Racer = {
 			ball = ball,
 			at = 1,
+			safe = 1,
 			along = 0,
 			lean = Vector3.zero,
 			down = false,
@@ -107,7 +129,12 @@ function TestRoll.new(kit: any, test: any): any
 			lane = 0,
 			character = nil,
 			finishedAt = nil,
+			name = "",
+			dazedUntil = 0,
+			hitBy = nil,
+			hitAt = 0,
 		}
+		ball.softBuzz = true
 		function ball.getMood(): string
 			return racer.mood
 		end
@@ -130,6 +157,7 @@ function TestRoll.new(kit: any, test: any): any
 		if folder then
 			folder:Destroy()
 			folder = nil
+			floors = nil
 		end
 		built = 0
 	end
@@ -171,11 +199,13 @@ function TestRoll.new(kit: any, test: any): any
 		facing = directionAt(index)
 		hop = BALL_RADIUS
 		watched = course.spots[index].frame * Vector3.new(0, BALL_RADIUS, 0)
+		lean = 0
 	end
 
 	local function appear(racer: Racer, index: number, across: number, onReady: () -> ())
 		racer.at, racer.along = index, course.spots[index].along
 		racer.lean, racer.mood, racer.offFor, racer.stuckFor = Vector3.zero, "happy", 0, 0
+		racer.hitBy, racer.dazedUntil = nil, 0
 		local spot = course.spots[index].frame * Vector3.new(across, 0, 0)
 		racer.ball.popUp(spot, onReady, spot.Y)
 	end
@@ -201,8 +231,9 @@ function TestRoll.new(kit: any, test: any): any
 	local function getReady()
 		round += 1
 		state = "ready"
-		startedAt, falls, bumps, fastest, arrived = nil, 0, 0, 0, 0
-		table.clear(closings)
+		startedAt, falls, bumps, knockedOff, fastest, arrived = nil, 0, 0, 0, 0, 0
+		fly.clear()
+		rules.clear()
 		table.clear(frames)
 		kit.showTray(false)
 		build()
@@ -216,9 +247,16 @@ function TestRoll.new(kit: any, test: any): any
 		for _, rival in rivals do
 			table.insert(racers, rival)
 		end
+		if not floors then
+			local marbles = {}
+			for _, racer in racers do
+				table.insert(marbles, racer.ball.part)
+			end
+			floors = BankFloor.new(course.spots, folder :: Folder, marbles)
+		end
 		for _, racer in racers do
 			racer.ball.hide()
-			racer.down, racer.finishedAt, racer.at = false, nil, START_SPOT
+			racer.down, racer.finishedAt, racer.at, racer.safe = false, nil, START_SPOT, 1
 		end
 		lookAt(START_SPOT)
 		label.Text = if #test.courses > 1 then `{test.name}\n{test.courses[choice].name}` else test.name
@@ -237,6 +275,7 @@ function TestRoll.new(kit: any, test: any): any
 			end
 			used[skin.id] = true
 			rival.ball.setSkin(skin)
+			rival.name = skin.name
 			rival.character = characters[index]
 			rival.lane = LANES[(index - 1) % #LANES + 1]
 		end
@@ -298,6 +337,7 @@ function TestRoll.new(kit: any, test: any): any
 		end
 		state = "closed"
 		round += 1
+		fly.clear()
 		for _, racer in racers do
 			racer.ball.hide()
 		end
@@ -305,20 +345,41 @@ function TestRoll.new(kit: any, test: any): any
 		kit.showTray(true)
 	end
 
-	local function fall(racer: Racer)
+	-- Takes a marble off the track and puts it back later. flies: whether it went over the side
+	local function fall(racer: Racer, flies: boolean)
 		racer.down = true
 		racer.mood = "shocked"
 		local isMe = racer == me
+		local by = if os.clock() - racer.hitAt < CREDIT_SECONDS then racer.hitBy else nil
+		local waited = false
+		if flies then
+			fly.launch(racer, FlyOff.directions(course.spots[racer.at], racer.ball.part.Position))
+		end
 		if isMe then
 			state = "falling"
 			falls += 1
-			effects.ballLost()
+			placeLabel.Text = if by then `{by.name} got you!` else ""
 			effects.buzz()
+			if flies then
+				fly.watch(racer, false)
+			else
+				effects.ballLost()
+			end
+		elseif flies and by == me then
+			knockedOff += 1
+			effects.buzz()
+			if state == "rolling" and fly.watch(racer, true) then
+				waited = true
+				placeLabel.Text = "Knocked off!"
+				label.Text = `Bye, {racer.name}!`
+			end
 		end
-		racer.ball.later(FALL_SECONDS, function()
-			local index = math.max(course.spots[racer.at].safe, START_SPOT)
+
+		local function comeBack()
+			local index = math.max(RollCheckpoint.backTo(course.spots, racer.safe, racer.at), START_SPOT)
 			if isMe then
 				state = "popping"
+				placeLabel.Text = ""
 				lookAt(index)
 			end
 			appear(racer, index, freeAcross(racer, index), function()
@@ -327,6 +388,19 @@ function TestRoll.new(kit: any, test: any): any
 					state = "rolling"
 				end
 			end)
+		end
+		if not flies then
+			racer.ball.later(FALL_SECONDS, comeBack)
+			return
+		end
+		racer.ball.later(if isMe then FlyOff.CLOSE_SECONDS else FlyOff.SECONDS, function()
+			fly.land(racer)
+			if isMe then
+				comeBack()
+			else
+				racer.ball.hide()
+				racer.ball.later(if waited then GONE_WAITED else GONE, comeBack)
+			end
 		end)
 	end
 
@@ -365,7 +439,7 @@ function TestRoll.new(kit: any, test: any): any
 		local title, detail = "You made it!", `Top speed {math.round(fastest)}`
 		if #rivals > 0 then
 			title = `You came {ordinal(place)} of {#racers}!`
-			detail = if bumps == 1 then "1 bump" else `{bumps} bumps`
+			detail = `{if bumps == 1 then "1 bump" else `{bumps} bumps`}, {knockedOff} knocked off`
 		end
 		local seconds = now - (startedAt or now)
 		label.Text = string.format("%s\n%.1f seconds, %s\n%s\n%s", title, seconds, fell, detail, smoothness())
@@ -395,27 +469,31 @@ function TestRoll.new(kit: any, test: any): any
 		end
 		racer.at = at
 		racer.along = spots[at].along - spots[at].frame:PointToObjectSpace(position).Z
+		racer.safe = RollCheckpoint.reach(spots, racer.safe, at, position)
 	end
 
-	-- Whether a marble has to be put back. Also sets its mood
-	local function offTrack(racer: Racer, deltaTime: number): boolean
+	-- Whether a marble has to be put back, and whether it went over the side. Also sets its mood
+	local function offTrack(racer: Racer, deltaTime: number): (boolean, boolean)
 		local spots = course.spots
 		local spot = spots[racer.at]
 		local offset = spot.frame:PointToObjectSpace(racer.ball.part.Position)
 		racer.mood = if spot.open and math.abs(offset.X) > spot.width / 2 - WORRY then "worried" else "happy"
 		local past = math.abs(offset.X) - spot.width / 2
-		if offset.Y < -FALLEN or (not spot.open and past > BESIDE_TRACK) then
-			return true
+		if past > (if spot.open then OVER_EDGE else BESIDE_TRACK) then
+			return true, true
+		elseif offset.Y < -FALLEN then
+			return true, false
 		elseif (racer.at == 1 and offset.Z > PAST_END) or (racer.at == #spots and offset.Z < -SPOT_GAP - PAST_END) then
-			return true
+			return true, false
 		end
 		racer.offFor = if offset.Y < BALL_RADIUS - SUNK or past > BALL_RADIUS then racer.offFor + deltaTime else 0
-		return racer.offFor > STRANDED_SECONDS
+		return racer.offFor > STRANDED_SECONDS, false
 	end
 
 	-- Pushes a marble as if the ground under it were tipped
 	local function roll(racer: Racer, wanted: Vector3, forward: Vector3, deltaTime: number)
-		racer.lean = racer.lean:Lerp(wanted, 1 - math.exp(-drive.smoothing * deltaTime))
+		local able = Vector3.new(wanted.X * rules.steering(racer, os.clock()), 0, wanted.Z)
+		racer.lean = racer.lean:Lerp(able, 1 - math.exp(-drive.smoothing * deltaTime))
 		local right = forward:Cross(Vector3.yAxis)
 		racer.ball.push(forward * -racer.lean.Z * drive.forward + right * racer.lean.X * drive.sideways, drive.drag)
 	end
@@ -433,31 +511,47 @@ function TestRoll.new(kit: any, test: any): any
 		roll(rival, wanted, (directionAt(rival.at) * FLAT).Unit, deltaTime)
 		local slow = rival.ball.part.AssemblyLinearVelocity.Magnitude < STUCK_SPEED
 		rival.stuckFor = if slow then rival.stuckFor + deltaTime else 0
-		if offTrack(rival, deltaTime) or rival.stuckFor > STUCK_SECONDS then
-			fall(rival)
+		local off, flies = offTrack(rival, deltaTime)
+		if off or rival.stuckFor > STUCK_SECONDS then
+			fall(rival, flies)
 		elseif rival.at >= finish then
 			rival.finishedAt = os.clock()
 			rival.mood = "cheering"
 		end
 	end
 
-	-- A knock when another marble meets the player's, louder for a harder bump
-	local function feelBumps(mine: Racer)
-		local a = mine.ball.part :: BasePart
-		for index, rival in rivals do
-			local b = rival.ball.part :: BasePart
-			local between = b.Position - a.Position
-			if between.Magnitude < BALL_RADIUS * 2 + 0.15 then
-				local closing = closings[index] or 0
-				if closing > BUMP_SPEED then
-					bumps += 1
-					effects.knock(math.clamp(closing / HARD_BUMP, 0, 1))
-					effects.buzz()
-				end
-				closings[index] = 0
+	-- The direction to the right across the track where a marble is
+	local function rightOf(racer: Racer): Vector3
+		return (course.spots[racer.at].frame.RightVector * FLAT).Unit
+	end
+
+	-- Makes marbles that meet knock each other about, with a sound, louder for the player's own
+	local function bump(mine: Racer)
+		for _, one in rules.step(racers, os.clock(), rightOf) do
+			if one.by == mine or one.hit == mine then
+				bumps += 1
+				effects.knock(one.strength)
+				effects.buzz(0.3 + 0.7 * one.strength)
 			else
-				closings[index] = (a.AssemblyLinearVelocity - b.AssemblyLinearVelocity):Dot(between.Unit)
+				local away = (one.hit.ball.part.Position - mine.ball.part.Position).Magnitude
+				if away < HEARD then
+					effects.knock(one.strength * 0.4 * (1 - away / HEARD))
+				end
 			end
+		end
+	end
+
+	-- The phone ticks as the lines go by
+	local function feelSpeed(mine: Racer)
+		local now = math.floor(mine.along / TICK_EVERY)
+		if now == lastTick then
+			return
+		end
+		lastTick = now
+		local speed = mine.ball.part.AssemblyLinearVelocity.Magnitude
+		local share = math.clamp((speed - TICK_FROM) / (TICK_FULL - TICK_FROM), 0, 1)
+		if share > 0.05 then
+			effects.hapticTick(share * TICK_MOST)
 		end
 	end
 
@@ -471,8 +565,25 @@ function TestRoll.new(kit: any, test: any): any
 			end
 			return
 		end
+		for _, racer in racers do
+			local part = racer.ball.part :: BasePart
+			floors.step(part, racer.at, part.CanCollide and not part.Anchored, deltaTime)
+		end
+		fly.step()
+		if fly.isHolding() then
+			fly.keepStill(racers)
+			startedAt = (startedAt or os.clock()) + deltaTime -- the clock waits too
+			return
+		end
+		if state ~= "won" then
+			bump(mine)
+		end
 		for _, rival in rivals do
 			moveRival(rival, mine, deltaTime)
+		end
+		if fly.isHolding() then
+			fly.keepStill(racers)
+			return
 		end
 		if state == "won" then
 			mine.ball.push(Vector3.zero, STOPPING)
@@ -480,8 +591,8 @@ function TestRoll.new(kit: any, test: any): any
 		elseif state ~= "rolling" then
 			return
 		end
-		feelBumps(mine)
 		follow(mine)
+		feelSpeed(mine)
 		local wanted = tilt.read() * TILT_READ_FULL / drive.fullTilt
 		if wanted.Magnitude > 1 then
 			wanted = wanted.Unit
@@ -500,8 +611,9 @@ function TestRoll.new(kit: any, test: any): any
 		if #rivals > 0 then
 			placeLabel.Text = ordinal(placeOf(mine))
 		end
-		if offTrack(mine, deltaTime) then
-			fall(mine)
+		local off, flies = offTrack(mine, deltaTime)
+		if off then
+			fall(mine, flies)
 		elseif mine.at >= finish then
 			win()
 		end
@@ -548,8 +660,10 @@ function TestRoll.new(kit: any, test: any): any
 		local eye = watched - facing * seen.back + Vector3.new(0, seen.up, 0)
 		local aim = watched + (facing * FLAT).Unit * seen.ahead
 		camera.CameraType = Enum.CameraType.Scriptable
-		camera.FieldOfView = seen.fov
-		camera.CFrame = CFrame.lookAt(eye, Vector3.new(aim.X, there.Y + BALL_RADIUS, aim.Z))
+		local tipped = math.asin(-spots[mine.at].frame.RightVector.Y) * CAMERA_LEAN
+		lean += (tipped - lean) * (1 - math.exp(-4 * deltaTime))
+		local usual = CFrame.lookAt(eye, Vector3.new(aim.X, there.Y + BALL_RADIUS, aim.Z)) * CFrame.Angles(0, 0, -lean)
+		camera.CFrame, camera.FieldOfView = fly.camera(usual, seen.fov)
 		if world then
 			world.update(deltaTime, watched, camera.CFrame)
 		end
@@ -557,7 +671,7 @@ function TestRoll.new(kit: any, test: any): any
 			sounds.update(mine.ball, true, mine.at, spots[mine.at], deltaTime)
 		end
 		for _, racer in racers do
-			racer.ball.facing = (eye - racer.ball.part.Position).Unit
+			racer.ball.facing = (camera.CFrame.Position - racer.ball.part.Position).Unit
 		end
 	end)
 
