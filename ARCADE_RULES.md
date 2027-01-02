@@ -145,6 +145,17 @@ pinball machine to pick a game; `LobbyPlace` builds it and `ChunkyUI` has its bu
 - `PackDriver` works out a sensible speed from a track's slopes and bends, so it can drive any track. Its characters' paces
   (`SLOWEST`, `FASTEST`) set how hard the race is, and `CATCH_UP` how much it bends toward the player.
 - The results show frames a second, because only a real phone can answer that.
+- **Long races:** `LongRaces` runs the five courses in `FeelTests/Courses`. Each is a world like the ones in `RollTest/Worlds`, plus:
+  - `difficulty` (the stars), and `rivalPace` to slow the computer marbles on easy courses.
+  - `long = true`, which takes small things away while they're far off. A long course needs it to stay fast.
+  - `raise`, to start higher up. Roblox destroys anything that falls below -500, and these tracks go down as much as 725 studs.
+  - `boosts`, `movers` and `spinners` on straight sections (`RaceExtras`). A spinning bar leaves room to get past on both sides.
+  - `ground = nil` for a course in the air.
+- **Keep parts of a track 110 studs or more apart**, seen from above, or the ground of one rises over the other. Only a course without ground may
+  cross itself.
+- **Grass blades poke up through a track.** Use `LeafyGrass` beside it; it has none.
+- **Animals need legs that move.** A model with `FrontLeg` and `BackLeg` parts gallops when it runs (see `pose` in `RollWorld`).
+- Models for the courses are in the place, under `ReplicatedStorage.Assets.Roll`, not in git. Save the place after adding one.
 
 For a camera that looks at the ball from the side or from behind, set `ball.facing` toward the camera so its face shows.
 `ball.popUp` takes the floor's height for games that aren't in the tray.

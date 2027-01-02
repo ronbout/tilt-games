@@ -72,6 +72,10 @@ RollSettings.obstacles = {
 	Bicycle = { box = Vector2.new(1.4, 6.4), sound = "metal" },
 	SurfRack = { box = Vector2.new(2.6, 5.4), turn = 90, scale = 0.75, sound = "wood" },
 	Umbrella = { across = 0.9, sound = "wood" },
+	Cactus = { across = 2.4, scale = 0.6, sound = "soft" },
+	MineCart = { box = Vector2.new(3.4, 4.8), sound = "metal" },
+	Crystals = { across = 4, scale = 0.62, sound = "stone" },
+	LavaSpire = { across = 3.8, scale = 0.3, sound = "stone" },
 }
 
 -- Each is a file in Worlds

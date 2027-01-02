@@ -20,6 +20,8 @@ function FeelTests.new(kit: any): { any }
 	local drop = (require(script:WaitForChild("DropTest")) :: any).new(visitKit)
 	local pack = (require(script:WaitForChild("PackTest")) :: any).new(visitKit)
 
+	local long = (require(script:WaitForChild("LongRaces")) :: any).new(visitKit)
+
 	local function visit(test: any, startNow: boolean): () -> ()
 		return function()
 			lobby.close()
@@ -28,8 +30,8 @@ function FeelTests.new(kit: any): { any }
 		end
 	end
 	lobby = (require(script:WaitForChild("LobbyTest")) :: any).new(kit, {
-		raceNow = visit(pack, true),
-		race = visit(pack, false),
+		raceNow = visit(long, true),
+		race = visit(long, false),
 		timeRun = visit(drop, false),
 		mazes = kit.openMazes,
 	})
@@ -47,6 +49,7 @@ function FeelTests.new(kit: any): { any }
 	return {
 		fromHome(drop),
 		fromHome(pack),
+		fromHome(long),
 		(require(script:WaitForChild("WakeTest")) :: any).new(kit),
 		lobby,
 	}

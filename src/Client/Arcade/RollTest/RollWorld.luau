@@ -18,6 +18,9 @@ local SIDE_ROOM = 11 -- how far from the track's middle the sides of scattered t
 local SHADOW_REACH = 42 -- how far from the track things still cast shadows, which are the slowest thing to draw
 local FADE = 2 -- seconds for the sounds of the place to come in
 local STEPS_REACH = 90 -- studs at which an animal can't be heard running any more
+local NEARBY, NEARBY_CELL = 330, 64 -- studs: only this much of the track shapes the ground at a place
+local SEEN = 480 -- studs from the camera at which small things are taken away, on worlds that set `long`
+local LANDMARK = 30 -- things this big are never taken away
 local BUDGET = 0.005 -- seconds of work in a frame
 local FLAT = Vector3.new(1, 0, 1)
 
@@ -30,8 +33,8 @@ local function smooth(from: number, to: number, value: number): number
 	return part * part * (3 - 2 * part)
 end
 
--- world: one of the Worlds. spots: from RollTrack
-function RollWorld.open(world: any, spots: { any }): any
+-- world: one of the Worlds. spots, marks: from RollTrack
+function RollWorld.open(world: any, spots: { any }, marks: { any }?): any
 	local folder = Instance.new("Folder")
 	folder.Name = "RollWorld"
 	folder.Parent = workspace
@@ -58,17 +61,40 @@ function RollWorld.open(world: any, spots: { any }): any
 		gaps[index] = count / 7
 	end
 	local low = world.low(lowest)
+	local shaping: { [number]: { any } } = {} -- the rough spots near each square of the map
+
+	local function roughNear(x: number, z: number): { any }
+		local cx, cz = math.floor(x / NEARBY_CELL), math.floor(z / NEARBY_CELL)
+		local key = cx * 65536 + cz
+		local list = shaping[key]
+		if not list then
+			list = {}
+			local middleX, middleZ = (cx + 0.5) * NEARBY_CELL, (cz + 0.5) * NEARBY_CELL
+			for index, spot in rough do
+				if (spot.x - middleX) ^ 2 + (spot.z - middleZ) ^ 2 < NEARBY ^ 2 then
+					table.insert(list, { x = spot.x, y = spot.y, z = spot.z, index = index })
+				end
+			end
+			if #list == 0 then
+				for index, spot in rough do
+					table.insert(list, { x = spot.x, y = spot.y, z = spot.z, index = index })
+				end
+			end
+			shaping[key] = list
+		end
+		return list
+	end
 
 	-- What the ground is like at a place: how high it is, how far it is from the track's middle, which side of the track
 	-- it's on (1 is right), and what it's made of
 	local function survey(x: number, z: number): (number, number, number, Enum.Material)
 		local best, nearest = math.huge, 1
 		local total, blend = 0, 0
-		for index, spot in rough do
+		for _, spot in roughNear(x, z) do
 			local dx, dz = spot.x - x, spot.z - z
 			local away = dx * dx + dz * dz
 			if away < best then
-				best, nearest = away, index
+				best, nearest = away, spot.index
 			end
 			local weight = 1 / (away * away + 1)
 			total += weight
@@ -89,7 +115,11 @@ function RollWorld.open(world: any, spots: { any }): any
 		local away = math.sqrt(best)
 		-- Close to the track, follow it exactly. Further off, blend between all of it.
 		local level = frame.Y + (blend / total - frame.Y) * smooth(18, 50, away)
+		level -= math.abs(frame.RightVector.Y) * spots[at].width / 2 -- stay under the low side of a leaning bend
 		local side = if place.X < 0 then -1 else 1
+		if not world.ground then
+			return low, away, side, Enum.Material.Air
+		end
 		local height, material = world.ground(away - spots[at].width / 2, side, level, gaps[at], low, x, z)
 		height += (low - UNDER / 2 - height) * smooth(REACH * 0.8, REACH, away)
 		return height, away, side, material
@@ -146,6 +176,9 @@ function RollWorld.open(world: any, spots: { any }): any
 	end
 
 	local function sculpt()
+		if not world.ground then
+			return
+		end
 		local wide = CHUNK * CELL
 		local chunks = {}
 		local taken: { [string]: boolean } = {}
@@ -172,7 +205,22 @@ function RollWorld.open(world: any, spots: { any }): any
 	end
 
 	-- Things the worlds build with
-	local build = { spots = spots, low = low, random = random } :: any
+	local build = { spots = spots, low = low, random = random, folder = folder, marks = marks } :: any
+	local small: { { thing: MeshPart, seen: boolean } } = {} -- what's only there when the camera is near
+	local looked = 0
+
+	-- Puts a model somewhere. One with legs, like the deer, has them as children. swing: how far they swing, in radians
+	local function pose(model: MeshPart, frame: CFrame, swing: number)
+		model.CFrame = frame
+		for _, leg in model:GetChildren() do
+			local hip = leg:GetAttribute("Hip")
+			if hip then
+				local angle = if leg.Name == "FrontLeg" then swing else -swing
+				local below = CFrame.new(0, leg:GetAttribute("Below"), 0);
+				(leg :: MeshPart).CFrame = frame * CFrame.new(hip) * CFrame.Angles(angle, 0, 0) * below
+			end
+		end
+	end
 
 	function build.height(x: number, z: number): number
 		return (survey(x, z))
@@ -215,8 +263,19 @@ function RollWorld.open(world: any, spots: { any }): any
 	-- Stands a model on a point, turned by some degrees. sink: how deep it sits
 	function build.put(name: string, base: Vector3, turn: number, scale: number?, sink: number?): MeshPart
 		local model = assets[name]:Clone() :: MeshPart
-		model.Size *= scale or 1
-		model.CFrame = CFrame.new(base + Vector3.new(0, model.Size.Y / 2 - (sink or 0.4), 0)) * CFrame.Angles(0, math.rad(turn), 0)
+		local times = scale or 1
+		model.Size *= times
+		for _, leg in model:GetChildren() do
+			local hip = leg:GetAttribute("Hip")
+			if hip then
+				(leg :: MeshPart).Size *= times
+				leg:SetAttribute("Hip", hip * times)
+				leg:SetAttribute("Below", leg:GetAttribute("Below") * times)
+			end
+		end
+		local lift = (model:GetAttribute("Lift") or 0) * times -- what's under the body, for one with legs
+		local stand = base + Vector3.new(0, model.Size.Y / 2 + lift - (sink or 0.4), 0)
+		pose(model, CFrame.new(stand) * CFrame.Angles(0, math.rad(turn), 0), 0)
 		model.Anchored = true
 		model.CanCollide, model.CanQuery, model.CanTouch = false, false, false
 		model.Parent = folder
@@ -260,6 +319,7 @@ function RollWorld.open(world: any, spots: { any }): any
 		local gone = 0
 		local away = CFrame.lookAt(Vector3.zero, direction) * CFrame.Angles(0, math.rad(how.turn or 0), 0)
 		local still = model.CFrame.Rotation
+		pose(model, model.CFrame, 0)
 		local steps: AudioPlayer? = nil
 		if how.steps then
 			steps = RollSounds.newSound(how.steps, model, RollSounds.newSpeaker(model, STEPS_REACH), false)
@@ -271,7 +331,7 @@ function RollWorld.open(world: any, spots: { any }): any
 			elseif gone >= how.far then
 				if distance > 160 then
 					gone = 0
-					model.CFrame = still + home
+					pose(model, still + home, 0)
 				end
 				return
 			end
@@ -283,8 +343,9 @@ function RollWorld.open(world: any, spots: { any }): any
 			local point = home + direction * gone
 			local part = gone / how.stride % 1
 			local hop = 4 * how.hop * part * (1 - part)
-			local nod = CFrame.Angles((0.5 - part) * 0.35 * math.min(how.hop, 1), 0, 0)
-			model.CFrame = CFrame.new(point.X, build.height(point.X, point.Z) + lift + hop, point.Z) * away * nod
+			local beat = math.cos(part * 2 * math.pi) -- up at the front as it takes off, and down as it lands
+			local nod = CFrame.Angles(math.cos(part * math.pi) * 0.32 * math.min(how.hop, 1), 0, 0)
+			pose(model, CFrame.new(point.X, build.height(point.X, point.Z) + lift + hop, point.Z) * away * nod, -beat * 0.85)
 		end)
 	end
 
@@ -401,7 +462,7 @@ function RollWorld.open(world: any, spots: { any }): any
 	local frame = CFrame.new(math.round(middle.X / CELL) * CELL, low - CELL / 2, math.round(middle.Z / CELL) * CELL)
 	if world.sea then
 		terrain:FillBlock(frame, Vector3.new(2000, CELL, 2000), Enum.Material.Water)
-	else
+	elseif world.plain then
 		local plain = Instance.new("Part")
 		plain.Name = "Plain"
 		plain.Anchored = true
@@ -417,6 +478,13 @@ function RollWorld.open(world: any, spots: { any }): any
 		sculpt()
 		if open then
 			world.fill(build)
+			if open and world.long then
+				for _, thing in folder:GetChildren() do
+					if thing:IsA("MeshPart") and math.max(thing.Size.X, thing.Size.Y, thing.Size.Z) < LANDMARK then
+						table.insert(small, { thing = thing, seen = true })
+					end
+				end
+			end
 			ready = true
 		end
 	end)
@@ -432,6 +500,15 @@ function RollWorld.open(world: any, spots: { any }): any
 				local ahead = (camera.LookVector * FLAT).Unit
 				weather.CFrame = CFrame.new(camera.Position + ahead * 28 + Vector3.new(0, 16, 0))
 			end
+			for _ = 1, math.ceil(#small / 20) do -- looks at all of them about three times a second
+				looked = looked % #small + 1
+				local item = small[looked]
+				local seen = ((item.thing.Position - camera.Position) * FLAT).Magnitude < SEEN
+				if seen ~= item.seen then
+					item.seen = seen
+					item.thing.Parent = if seen then folder else nil
+				end
+			end
 			local now = os.clock()
 			for _, live in life do
 				live(now, deltaTime, ball)
@@ -440,6 +517,9 @@ function RollWorld.open(world: any, spots: { any }): any
 		close = function()
 			open = false
 			folder:Destroy()
+			for _, item in small do
+				item.thing:Destroy()
+			end
 			clouds:Destroy()
 			for _, undo in restore do
 				undo()

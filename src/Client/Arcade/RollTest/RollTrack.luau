@@ -50,7 +50,8 @@ local function newLog(parent: Instance, across: number, long: number, frame: CFr
 	log.Shape = Enum.PartType.Cylinder
 end
 
-local function newObstacle(folder: Folder, base: CFrame, kind: string)
+-- Stands something to dodge on the track. Returns what's seen of it and the solid part inside
+function RollTrack.newObstacle(folder: Instance, base: CFrame, kind: string): (MeshPart, Part)
 	local shape = RollSettings.obstacles[kind]
 	local model = (ReplicatedStorage :: any).Assets.Roll[kind]:Clone() :: MeshPart
 	local size = model.Size * (shape.scale or 1)
@@ -70,6 +71,7 @@ local function newObstacle(folder: Folder, base: CFrame, kind: string)
 	end
 	post.Transparency = 1
 	post:SetAttribute("Sound", shape.sound)
+	return model, post
 end
 
 local function newFinish(folder: Folder, line: Spot, look: any)
@@ -108,15 +110,17 @@ function RollTrack.lineEvery(world: any): number
 	return math.max(1, math.round(world.look.lineGap / SAMPLE_GAP))
 end
 
--- world: one of the Worlds. wider: added to the width everywhere
--- Returns the folder, the spots from start to end, and which spot the finish line is at
-function RollTrack.build(world: any, wider: number): (Folder, { Spot }, number)
+-- world: one of the Worlds. Its `raise` starts a track that goes far down higher up, because Roblox takes away what falls
+-- below -500. wider: added to the width everywhere
+-- Returns the folder, the spots from start to end, which spot the finish line is at, and where each section is:
+-- { from, long }, in studs
+function RollTrack.build(world: any, wider: number): (Folder, { Spot }, number, { any })
 	local look = world.look
 	local folder = Instance.new("Folder")
 	folder.Name = "RollTrack"
 
 	local spots: { Spot } = {}
-	local position, heading, slope = START, 0, 0 -- studs, degrees to the right, degrees down
+	local position, heading, slope = START + Vector3.new(0, world.raise or 0, 0), 0, 0 -- studs, degrees to the right, degrees down
 	local safe = 1
 	local laid = 0 -- studs so far
 
@@ -237,7 +241,9 @@ function RollTrack.build(world: any, wider: number): (Folder, { Spot }, number)
 	end
 
 	newBarrier(facing(), world.sections[1].width + wider + RAIL_THICK * 2)
+	local marks = {}
 	for _, section in world.sections do
+		local from = laid
 		if section.safe then
 			safe = #spots + 1
 		end
@@ -265,9 +271,10 @@ function RollTrack.build(world: any, wider: number): (Folder, { Spot }, number)
 			lay(section, long, 0)
 			for _, thing in section.things or {} do
 				local spot = frame * CFrame.new(thing[2] * (section.width + wider) / 2, 0, -thing[1] * long)
-				newObstacle(folder, spot, thing[3])
+				RollTrack.newObstacle(folder, spot, thing[3])
 			end
 		end
+		table.insert(marks, { from = from, long = laid - from })
 	end
 
 	-- Lines across the track, which show how fast the ball is going
@@ -275,6 +282,9 @@ function RollTrack.build(world: any, wider: number): (Folder, { Spot }, number)
 	for index = 1, #spots, every do
 		local spot = spots[index]
 		local line = if spot.open then look.openLine else look.line
+		if look.lineColors then -- these come round in turn
+			line = look.lineColors[((index - 1) // every) % #look.lineColors + 1]
+		end
 		local high = if spot.bank then 0.2 else 0.04 -- where a bend twists, a thin one would sink into it
 		newPart(folder, "Line", Vector3.new(spot.width - 1.4, high, look.lineWide), spot.frame, line, false)
 	end
@@ -283,7 +293,7 @@ function RollTrack.build(world: any, wider: number): (Folder, { Spot }, number)
 
 	local finish = #spots - math.round(RollSettings.finishBefore / SAMPLE_GAP)
 	newFinish(folder, spots[finish], look)
-	return folder, spots, finish
+	return folder, spots, finish, marks
 end
 
 return RollTrack

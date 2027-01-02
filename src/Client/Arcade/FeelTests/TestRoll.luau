@@ -1,6 +1,6 @@
 --!strict
 -- Runs a plain test: rolls the player's marble down a course, with any number of computer marbles. Used by DropTest and
--- PackTest. It borrows RollTest's track, place, sounds and pushes, so a marble feels the same here. Nothing is saved or
+-- PackTest and LongRaces. It borrows RollTest's track, place, sounds and pushes, so a marble feels the same here. Nothing is saved or
 -- reported.
 
 local RunService = game:GetService("RunService")
@@ -8,6 +8,8 @@ local RunService = game:GetService("RunService")
 local BumpRules = require(script.Parent:WaitForChild("BumpRules")) :: any
 local FlyOff = require(script.Parent:WaitForChild("FlyOff")) :: any
 local PackDriver = require(script.Parent:WaitForChild("PackDriver")) :: any
+local RaceBar = require(script.Parent:WaitForChild("RaceBar")) :: any
+local RaceExtras = require(script.Parent:WaitForChild("RaceExtras")) :: any
 local rollTest = script.Parent.Parent:WaitForChild("RollTest")
 local BankFloor = require(rollTest:WaitForChild("BankFloor")) :: any
 local RollCheckpoint = require(rollTest:WaitForChild("RollCheckpoint")) :: any
@@ -69,7 +71,7 @@ end
 
 local TestRoll = {}
 
--- test: { name, courses, rivals, wider, view, fastView, fastFrom, fastAt }. See DropTest and PackTest
+-- test: { name, courses, rivals, wider, bar, view, fastView, fastFrom, fastAt }. See DropTest, PackTest and LongRaces
 function TestRoll.new(kit: any, test: any): any
 	local ui, effects, tilt = kit.ui, kit.effects, kit.tilt
 	local drive = RollSettings.drive
@@ -100,6 +102,7 @@ function TestRoll.new(kit: any, test: any): any
 	local rules = BumpRules.new()
 	local fly = FlyOff.new()
 	local floors: any = nil -- from BankFloor
+	local extras: any = nil -- from RaceExtras
 	local frames: { number } = {} -- seconds each took
 
 	local label = ui.newLabel("TestStatus", "", 20, Enum.Font.GothamBold, ui.gui)
@@ -112,6 +115,12 @@ function TestRoll.new(kit: any, test: any): any
 	placeLabel.Size = UDim2.new(1, -24, 0, 50)
 	placeLabel.TextStrokeTransparency = 0.2
 	ui.onlyIn(placeLabel, PLAY)
+	local setUpBar: any, showBar: any = nil, nil
+	if test.bar then
+		local bar
+		bar, setUpBar, showBar = RaceBar.new(ui.gui)
+		ui.onlyIn(bar, PLAY)
+	end
 	local picture = TiltPicture.new(ui)
 	picture.Position = UDim2.fromScale(0.5, 0.42)
 	ui.onlyIn(picture, READY)
@@ -169,12 +178,13 @@ function TestRoll.new(kit: any, test: any): any
 		end
 		takeDown()
 		local place = test.courses[choice]
-		local track, spots, line = RollTrack.build(place, test.wider)
+		local track, spots, line, marks = RollTrack.build(place, test.wider)
+		extras = RaceExtras.new(place, spots, marks, track)
 		if place.dress then
 			place.dress(track, spots)
 			putLightBack = place.open()
 		else
-			world = RollWorld.open(place, spots)
+			world = RollWorld.open(place, spots, marks)
 		end
 		local posts = {}
 		for _, part in track:GetChildren() do
@@ -182,6 +192,12 @@ function TestRoll.new(kit: any, test: any): any
 				local across = if part.Shape == Enum.PartType.Cylinder then part.Size.Z else part.Size.X
 				table.insert(posts, { position = part.Position, half = across / 2 })
 			end
+		end
+		for _, post in extras.posts do
+			table.insert(posts, post)
+		end
+		if setUpBar then
+			setUpBar(place, marks, spots[line].along)
 		end
 		course = { spots = spots, speeds = PackDriver.speeds(spots, drive), posts = posts }
 		finish = line
@@ -261,7 +277,11 @@ function TestRoll.new(kit: any, test: any): any
 			racer.down, racer.finishedAt, racer.at, racer.safe = false, nil, START_SPOT, 1
 		end
 		lookAt(START_SPOT)
-		label.Text = if #test.courses > 1 then `{test.name}\n{test.courses[choice].name}` else test.name
+		local chosen = test.courses[choice]
+		label.Text = if #test.courses > 1 then `{test.name}\n{chosen.name}` else test.name
+		if chosen.difficulty then
+			label.Text ..= "\n" .. string.rep("★", chosen.difficulty) .. string.rep("☆", #test.courses - chosen.difficulty)
+		end
 		placeLabel.Text = ""
 		ui.setMode(READY)
 	end
@@ -279,6 +299,7 @@ function TestRoll.new(kit: any, test: any): any
 			rival.ball.setSkin(skin)
 			rival.name = skin.name
 			rival.character = characters[index]
+			rival.character.pace *= test.courses[choice].rivalPace or 1 -- slower on the easy courses
 			rival.lane = LANES[(index - 1) % #LANES + 1]
 		end
 	end
@@ -558,7 +579,14 @@ function TestRoll.new(kit: any, test: any): any
 		local mine = me
 		if not mine or state == "closed" or state == "ready" or state == "settling" then
 			return
-		elseif #rivals > 0 and not startedAt then
+		end
+		extras.step(racers, function(racer)
+			if racer == mine then
+				effects.buzz(0.6)
+				effects.chime(7)
+			end
+		end)
+		if #rivals > 0 and not startedAt then
 			for _, racer in racers do
 				racer.ball.push(Vector3.zero, STOPPING)
 			end
@@ -626,6 +654,9 @@ function TestRoll.new(kit: any, test: any): any
 			local offset = frame:PointToObjectSpace(part.Position)
 			hop += (offset.Y - hop) * (1 - math.exp(-10 * deltaTime))
 			watched = frame * Vector3.new(offset.X, hop, offset.Z)
+		end
+		if showBar then
+			showBar(racers)
 		end
 		if state == "rolling" and startedAt then
 			table.insert(frames, deltaTime)
