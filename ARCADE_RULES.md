@@ -156,6 +156,12 @@ pinball machine to pick a game; `LobbyPlace` builds it and `ChunkyUI` has its bu
 - **Grass blades poke up through a track.** Use `LeafyGrass` beside it; it has none.
 - **Animals need legs that move.** A model with `FrontLeg` and `BackLeg` parts gallops when it runs (see `pose` in `RollWorld`).
 - Models for the courses are in the place, under `ReplicatedStorage.Assets.Roll`, not in git. Save the place after adding one.
+- **The dungeon:** `DungeonTest` is a maze on two floors. `Dungeon/DungeonMap` has the floors as drawings (change the maze there) and
+  `Dungeon/DungeonPlace` builds them. Its models are in `ReplicatedStorage.Assets.Dungeon`, in the place and not in git.
+  - The floor overhead fades away while the marble is under it, and comes back halfway up the stairs.
+  - A hole upstairs drops the marble onto the floor below, right under it, and play carries on. Keep the cell under every hole clear.
+  - Stairs are far steeper than tilting can climb, so `STAIR_HELP` takes most of the slope away.
+  - After changing a drawing, put the marble in every hole and check that it can still get out.
 
 For a camera that looks at the ball from the side or from behind, set `ball.facing` toward the camera so its face shows.
 `ball.popUp` takes the floor's height for games that aren't in the tray.

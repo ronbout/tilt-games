@@ -52,6 +52,7 @@ function FeelTests.new(kit: any): { any }
 		fromHome(long),
 		(require(script:WaitForChild("WakeTest")) :: any).new(kit),
 		lobby,
+		(require(script:WaitForChild("DungeonTest")) :: any).new(kit),
 	}
 end
 

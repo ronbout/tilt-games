@@ -126,9 +126,10 @@ function RollingBall.new(skin: any, position: Vector3, quiet: boolean?): any
 	end
 
 	-- Falls through the floor at a hole. scale: how much it shrinks on the way, 1 for not at all.
-	function ball.dropInto(hole: Vector3, scale: number, onDone: () -> ())
+	-- bottom: how high its middle ends up, if it isn't out of sight under the tray
+	function ball.dropInto(hole: Vector3, scale: number, onDone: () -> (), bottom: number?)
 		animate(TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-			CFrame = CFrame.new(hole.X, -DIAMETER, hole.Z),
+			CFrame = CFrame.new(hole.X, bottom or -DIAMETER, hole.Z),
 			Size = Vector3.one * DIAMETER * scale,
 		}, onDone)
 	end
