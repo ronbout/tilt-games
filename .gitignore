@@ -15,3 +15,6 @@ sourcemap.json
 # Windows
 Thumbs.db
 desktop.ini
+
+# Pictures of other games, for study only: not ours to share
+/references/

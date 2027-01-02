@@ -212,7 +212,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		(me :: Racer).at = START_SPOT
 		lookAt(START_SPOT)
 		local best = bestRun()
-		local last = if best then string.format("Tap Ghost to race your %.1f seconds.", best.seconds) else "Ready? Tap Alone, Race or Ghost."
+		local last = if best then string.format("Your ghost is your fastest run: %.1fs", best.seconds) else "Ready? Tap Alone, Race or Ghost."
 		label.Text = `{RollSettings.tracks[choice]}\n{last}`
 		ui.setMode("rollReady")
 	end
@@ -257,7 +257,7 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		end
 		local best = bestRun()
 		if wanted == "Ghost" and not best then
-			label.Text = "Your ghost copies your best run.\nFinish this track Alone first."
+			label.Text = "Your ghost is your fastest run.\nFinish this track Alone first."
 			return
 		end
 		state = "settling"

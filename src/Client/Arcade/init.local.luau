@@ -15,6 +15,7 @@ local GameCatalog = require(shared:WaitForChild("GameCatalog")) :: any
 local SkinCatalog = require(shared:WaitForChild("SkinCatalog")) :: any
 local ArcadeUI = require(script:WaitForChild("ArcadeUI")) :: any
 local Effects = require(script:WaitForChild("Effects")) :: any
+local FeelTests = require(script:WaitForChild("FeelTests")) :: any -- prototypes
 local JumpCourse = require(script:WaitForChild("JumpCourse")) :: any -- prototype
 local LiftInput = require(script:WaitForChild("LiftInput")) :: any
 local PhoneSetup = require(script:WaitForChild("PhoneSetup")) :: any
@@ -251,6 +252,7 @@ local labKit = {
 local jumpCourse = JumpCourse.new(labKit)
 local rollTest = RollTest.new(labKit)
 local tossTest = TossTest.new(labKit)
+local feelTests = FeelTests.new(labKit)
 
 -- The home screen: a card for each game
 local setCardStars: { [string]: (number) -> () } = {}
@@ -265,6 +267,9 @@ end
 openHome = function()
 	jumpCourse.close()
 	rollTest.close()
+	for _, test in feelTests do
+		test.close()
+	end
 	if current then
 		clients[current.id].close()
 		current = nil
@@ -286,25 +291,33 @@ local function openMenu()
 	end
 end
 
-local labRow = ArcadeUI.newMenuRow("Lab", 99, 44, "home")
-ArcadeUI.newColumns(labRow)
-local labs = {
+-- labs: { name, open } for each button in the row
+local function newLabRow(name: string, order: number, labs: { { any } })
+	local row = ArcadeUI.newMenuRow(name, order, 44, "home")
+	ArcadeUI.newColumns(row)
+	for index, lab in labs do
+		local button
+		button = ArcadeUI.newButton(lab[1], lab[1], row, function()
+			if LiftInput.available() then
+				lab[2]()
+			else
+				button.Text = "Phones only"
+			end
+		end)
+		button.LayoutOrder = index
+		button.Size = UDim2.new(0, 60, 1, 0)
+	end
+end
+newLabRow("Lab", 98, {
 	{ "Roll test", rollTest.open },
 	{ "Jump test", jumpCourse.open },
 	{ "Lift test", tossTest.open },
-}
-for index, lab in labs do
-	local button
-	button = ArcadeUI.newButton(lab[1], lab[1], labRow, function()
-		if LiftInput.available() then
-			lab[2]()
-		else
-			button.Text = "Phones only"
-		end
-	end)
-	button.LayoutOrder = index
-	button.Size = UDim2.new(0, 60, 1, 0)
+})
+local feelLabs = {}
+for index, test in feelTests do
+	feelLabs[index] = { test.name, test.open }
 end
+newLabRow("FeelLab", 99, feelLabs)
 
 ArcadeUI.onHome = openHome
 ArcadeUI.onBack = openMenu

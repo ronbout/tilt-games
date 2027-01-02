@@ -82,7 +82,7 @@ it. Paddle Up and Ball in a Cup were removed for this on 2026-12-31, after real 
 
 The home screen makes a card for every game by itself.
 
-**Experiments:** `TossTest`, `JumpCourse` and `RollTest`. Remove each once a real game replaces it.
+**Experiments:** `TossTest`, `JumpCourse`, `RollTest` and `FeelTests`. Remove each once a real game replaces it.
 `RollTest` rolls down a track seen from behind the ball. Each file in `Worlds` is a track and the place round it: its
 sections, its looks, its light, the shape of the ground, and what stands and lives there. `RollTrack` lays the track and
 `RollWorld` makes the place. Keep bends flat and change slope only on straights, or the ball hits small steps where the
@@ -115,6 +115,15 @@ pushes as the player, and the bumps are real physics. Its pace and its shoves ar
 - The gap compares times at the furthest point reached, so after a fall it grows until the lost ground is made up.
 - `RollGhost` only draws. It's never solid and has no face or sound. Near the player's ball it fades a little and grows
   round it, because two balls in one place would hide it. Its look is in `RollSettings.ghost`.
+
+**Feel tests:** `FeelTests` holds plain tests of ideas for the race plan, a file each: `DropTest` (a long, steep downhill) and
+`PackTest` (five computer marbles). `TestRoll` runs them and borrows `RollTest`'s track, place, sounds and pushes.
+- They report nothing to the server. Keep it so, or they'd mix into the real tracks' charts.
+- Flat ground tops out near 29 studs/s and a 22 degree slope near 116 (measured in Studio). Speed has to come from slopes.
+- After real speed, leave 40 studs between rows of posts, or there's no time to steer.
+- `PackDriver` works out a sensible speed from a track's slopes and bends, so it can drive any track. Its characters' paces
+  (`SLOWEST`, `FASTEST`) set how hard the race is, and `CATCH_UP` how much it bends toward the player.
+- The results show frames a second, because only a real phone can answer that.
 
 For a camera that looks at the ball from the side or from behind, set `ball.facing` toward the camera so its face shows.
 `ball.popUp` takes the floor's height for games that aren't in the tray.
