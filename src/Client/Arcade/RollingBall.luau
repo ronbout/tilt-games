@@ -149,7 +149,7 @@ function RollingBall.new(skin: any, position: Vector3, quiet: boolean?): any
 		return ((part.Position - other.Position) * FLAT).Magnitude
 	end
 
-	-- The game can replace this: returns "happy", "worried", "shocked", "agape" or "cheering"
+	-- The game can replace this: returns "happy", "worried", "shocked", "agape", "asleep" or "cheering"
 	function ball.getMood(): string
 		return "happy"
 	end

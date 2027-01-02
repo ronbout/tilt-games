@@ -2,7 +2,7 @@
 -- The ball's character: colors, a stripe that rolls with it, and a face that always looks up at the player,
 -- with the skin's features (ears, fangs, sprinkles) around it.
 
-export type Mood = "happy" | "worried" | "shocked" | "cheering" | "agape"
+export type Mood = "happy" | "worried" | "shocked" | "cheering" | "agape" | "asleep"
 export type Face = { setMood: (Mood) -> (), lookToward: (Vector2) -> () }
 
 local BallLook = {}
@@ -124,11 +124,14 @@ local function buildFace(parent: Instance, skin: any): Face
 			elseif mood == "shocked" then UDim2.fromScale(0.28, 0.32)
 			else UDim2.fromScale(0.18, 0.18)
 		gasp.Position = UDim2.fromScale(0.5, if mood == "agape" then 0.8 else 0.77)
+		local asleep = mood == "asleep" -- only a dark line is left of each eye
 		for _, eye in eyes do
-			eye.Size = if smiling then UDim2.fromScale(0.33 * wide, 0.44) else UDim2.fromScale(0.37 * wide, 0.52)
+			eye.BackgroundTransparency = if asleep then 1 else 0
+			eye.Size = if asleep then UDim2.fromScale(0.33 * wide, 0.08) elseif smiling then UDim2.fromScale(0.33 * wide, 0.44) else UDim2.fromScale(0.37 * wide, 0.52)
 		end
 		for _, pupil in pupils do
-			pupil.Size = if smiling then UDim2.fromScale(0.62, 0.64) else UDim2.fromScale(0.42, 0.42)
+			(pupil:FindFirstChild("Glint") :: Frame).Visible = not asleep
+			pupil.Size = if asleep then UDim2.fromScale(1, 1) elseif smiling then UDim2.fromScale(0.62, 0.64) else UDim2.fromScale(0.42, 0.42)
 		end
 	end
 

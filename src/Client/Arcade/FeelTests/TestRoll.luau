@@ -35,8 +35,8 @@ local STUCK_SPEED, STUCK_SECONDS = 2.5, 2 -- a computer marble this slow for thi
 local ROW_GAP, ROW_ACROSS = 4.5, 3.2
 local CLEAR = 3.6 -- studs between marbles when one is put back
 local CREDIT_SECONDS = 2.5 -- a marble that goes over this soon after a bump was knocked off
--- How much longer a computer marble is gone after its flight. More if the race waited for the flight, or it would cost nothing
-local GONE, GONE_WAITED = 0.3, 1.2
+local GONE = 0.6 -- seconds a computer marble is gone after its flight, which makes knocking it off worth something
+local NEWS_SECONDS = 1.3 -- for which the news that the player knocked one off shows
 local HEARD = 45 -- studs at which bumps between other marbles can be heard
 local CAMERA_LEAN = 0.4 -- how much of a bend's lean the camera takes on
 -- The phone ticks lightly for every line across the track, which comes on gently as the marble speeds up
@@ -96,6 +96,7 @@ function TestRoll.new(kit: any, test: any): any
 	local watched = Vector3.zero
 	local lean = 0 -- the camera's, in radians
 	local lastTick = 0
+	local newsUntil = 0
 	local rules = BumpRules.new()
 	local fly = FlyOff.new()
 	local floors: any = nil -- from BankFloor
@@ -232,6 +233,7 @@ function TestRoll.new(kit: any, test: any): any
 		round += 1
 		state = "ready"
 		startedAt, falls, bumps, knockedOff, fastest, arrived = nil, 0, 0, 0, 0, 0
+		newsUntil = 0
 		fly.clear()
 		rules.clear()
 		table.clear(frames)
@@ -351,27 +353,24 @@ function TestRoll.new(kit: any, test: any): any
 		racer.mood = "shocked"
 		local isMe = racer == me
 		local by = if os.clock() - racer.hitAt < CREDIT_SECONDS then racer.hitBy else nil
-		local waited = false
 		if flies then
-			fly.launch(racer, FlyOff.directions(course.spots[racer.at], racer.ball.part.Position))
+			local outward, forward = FlyOff.directions(course.spots[racer.at], racer.ball.part.Position)
+			fly.launch(racer, outward, forward, isMe or by == me)
 		end
 		if isMe then
 			state = "falling"
 			falls += 1
 			placeLabel.Text = if by then `{by.name} got you!` else ""
 			effects.buzz()
-			if flies then
-				fly.watch(racer, false)
-			else
+			if not flies then
 				effects.ballLost()
 			end
 		elseif flies and by == me then
 			knockedOff += 1
 			effects.buzz()
-			if state == "rolling" and fly.watch(racer, true) then
-				waited = true
-				placeLabel.Text = "Knocked off!"
-				label.Text = `Bye, {racer.name}!`
+			if state == "rolling" then
+				newsUntil = os.clock() + NEWS_SECONDS
+				placeLabel.Text = `Bye, {racer.name}!`
 			end
 		end
 
@@ -393,13 +392,13 @@ function TestRoll.new(kit: any, test: any): any
 			racer.ball.later(FALL_SECONDS, comeBack)
 			return
 		end
-		racer.ball.later(if isMe then FlyOff.CLOSE_SECONDS else FlyOff.SECONDS, function()
+		racer.ball.later(FlyOff.SECONDS, function()
 			fly.land(racer)
 			if isMe then
 				comeBack()
 			else
 				racer.ball.hide()
-				racer.ball.later(if waited then GONE_WAITED else GONE, comeBack)
+				racer.ball.later(GONE, comeBack)
 			end
 		end)
 	end
@@ -570,20 +569,11 @@ function TestRoll.new(kit: any, test: any): any
 			floors.step(part, racer.at, part.CanCollide and not part.Anchored, deltaTime)
 		end
 		fly.step()
-		if fly.isHolding() then
-			fly.keepStill(racers)
-			startedAt = (startedAt or os.clock()) + deltaTime -- the clock waits too
-			return
-		end
 		if state ~= "won" then
 			bump(mine)
 		end
 		for _, rival in rivals do
 			moveRival(rival, mine, deltaTime)
-		end
-		if fly.isHolding() then
-			fly.keepStill(racers)
-			return
 		end
 		if state == "won" then
 			mine.ball.push(Vector3.zero, STOPPING)
@@ -608,7 +598,7 @@ function TestRoll.new(kit: any, test: any): any
 		else
 			label.Text = "Tip away to go, back to brake.\nTip left and right to steer."
 		end
-		if #rivals > 0 then
+		if #rivals > 0 and os.clock() > newsUntil then
 			placeLabel.Text = ordinal(placeOf(mine))
 		end
 		local off, flies = offTrack(mine, deltaTime)
@@ -662,8 +652,8 @@ function TestRoll.new(kit: any, test: any): any
 		camera.CameraType = Enum.CameraType.Scriptable
 		local tipped = math.asin(-spots[mine.at].frame.RightVector.Y) * CAMERA_LEAN
 		lean += (tipped - lean) * (1 - math.exp(-4 * deltaTime))
-		local usual = CFrame.lookAt(eye, Vector3.new(aim.X, there.Y + BALL_RADIUS, aim.Z)) * CFrame.Angles(0, 0, -lean)
-		camera.CFrame, camera.FieldOfView = fly.camera(usual, seen.fov)
+		camera.CFrame = CFrame.lookAt(eye, Vector3.new(aim.X, there.Y + BALL_RADIUS, aim.Z)) * CFrame.Angles(0, 0, -lean)
+		camera.FieldOfView = seen.fov
 		if world then
 			world.update(deltaTime, watched, camera.CFrame)
 		end
@@ -714,9 +704,15 @@ function TestRoll.new(kit: any, test: any): any
 	return {
 		name = test.name,
 		close = close,
-		open = function()
+		-- startNow: skips the screen with the Go button
+		open = function(startNow: boolean?)
 			kit.hideBalls()
-			kit.phone.prepare(getReady)
+			kit.phone.prepare(function()
+				getReady()
+				if startNow then
+					go()
+				end
+			end)
 		end,
 	}
 end

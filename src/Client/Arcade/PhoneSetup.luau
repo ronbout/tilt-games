@@ -53,6 +53,11 @@ function PhoneSetup.setSaved(calibrations: { [string]: { number } })
 	saved = calibrations
 end
 
+-- What's known about how this device tilts: nine numbers, or nil if it has never been calibrated
+function PhoneSetup.known(): { number }?
+	return if TiltInput.needsSetup() then saved[deviceKey()] else TiltInput.exportCalibration()
+end
+
 -- Calls onPrepared once this device's axes are known, asking the player to calibrate if they never have
 function PhoneSetup.prepare(onPrepared: () -> ())
 	local function onReady()

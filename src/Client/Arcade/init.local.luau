@@ -204,6 +204,7 @@ end
 
 -- Prototypes, until there are real games that use them. They play in the maze's tray.
 local openHome: () -> ()
+local openMazes: () -> ()
 local labKit = {
 	ui = ArcadeUI,
 	effects = Effects,
@@ -244,6 +245,9 @@ local labKit = {
 	back = function()
 		openHome()
 	end,
+	openMazes = function()
+		openMazes()
+	end,
 	-- How far the player has got in the rolling test, for analytics
 	reportRoll = function(step: string, ...: any)
 		reportStep:FireServer("roll", step, ...)
@@ -282,6 +286,13 @@ openHome = function()
 	ArcadeUI.setMode("menu")
 end
 
+-- The mazes' menu, for the lobby test
+openMazes = function()
+	openHome()
+	current = GameCatalog.games[1]
+	clients[current.id].openMenu()
+end
+
 -- Back to whichever menu the player came from
 local function openMenu()
 	if current then
@@ -308,16 +319,18 @@ local function newLabRow(name: string, order: number, labs: { { any } })
 		button.Size = UDim2.new(0, 60, 1, 0)
 	end
 end
-newLabRow("Lab", 98, {
+newLabRow("Lab", 97, {
 	{ "Roll test", rollTest.open },
 	{ "Jump test", jumpCourse.open },
 	{ "Lift test", tossTest.open },
 })
-local feelLabs = {}
-for index, test in feelTests do
-	feelLabs[index] = { test.name, test.open }
+for index = 1, #feelTests, 2 do -- two to a row
+	local labs = {}
+	for number = index, math.min(index + 1, #feelTests) do
+		table.insert(labs, { feelTests[number].name, feelTests[number].open })
+	end
+	newLabRow(`FeelLab{index}`, if index == 1 then 98 else 99, labs)
 end
-newLabRow("FeelLab", 99, feelLabs)
 
 ArcadeUI.onHome = openHome
 ArcadeUI.onBack = openMenu
