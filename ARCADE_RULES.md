@@ -111,9 +111,10 @@ pushes as the player, and the bumps are real physics. Its pace and its shoves ar
 - **Change a track's shape and its `layout` number in `Worlds` must go up**, or old ghosts will roll through the air.
 - The clock starts when the player rolls off, and the ghost waits for that.
 - Falls are part of the run: the clock keeps going, and the ghost falls and comes back where the player did.
+  The gap display says "Ghost fell!" too, because the ghost may be out of sight.
 - The gap compares times at the furthest point reached, so after a fall it grows until the lost ground is made up.
-- `RollGhost` only draws. It's never solid, has no face or sound, and fades near the player's ball. Its look is in
-  `RollSettings.ghost`.
+- `RollGhost` only draws. It's never solid and has no face or sound. Near the player's ball it fades a little and grows
+  round it, because two balls in one place would hide it. Its look is in `RollSettings.ghost`.
 
 For a camera that looks at the ball from the side or from behind, set `ball.facing` toward the camera so its face shows.
 `ball.popUp` takes the floor's height for games that aren't in the tray.

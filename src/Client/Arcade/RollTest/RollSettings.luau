@@ -46,9 +46,11 @@ RollSettings.ghost = {
 	body = Color3.fromRGB(60, 190, 255),
 	stripe = Color3.fromRGB(20, 70, 160),
 	faint = 0.5, -- how see-through it is, from 0 to 1
-	closest = 0.92, -- and when it's right beside the player's ball
+	closest = 0.7, -- and when it's right beside the player's ball
+	around = 1.25, -- how much bigger it is when it's in the same place as the player's ball, so that it shows round it
 	fadeFrom = 11, -- studs from the player's ball at which it starts to fade, and at which it's as faint as it gets
 	fadeTo = 4,
+	fallSeconds = 1.1, -- how long before it's put back a fall counts as one: it doesn't fade, and the gap says so
 	gapEvery = 0.2, -- seconds between changes of the gap display, so it can be read
 }
 

@@ -172,6 +172,20 @@ function RollRecording.positionAt(recording: Recording, time: number): Vector3
 	return from:Lerp(to, part)
 end
 
+-- Seconds until the ball is next put back after a fall, and seconds since it last was. Each is math.huge if there's none
+function RollRecording.putBack(recording: Recording, time: number): (number, number)
+	local untilNext, sinceLast = math.huge, math.huge
+	for index in recording.jumps do
+		local at = timeOf(recording, index)
+		if at > time then
+			untilNext = math.min(untilNext, at - time)
+		else
+			sinceLast = math.min(sinceLast, time - at)
+		end
+	end
+	return untilNext, sinceLast
+end
+
 -- When the ball first got this far along the track
 function RollRecording.timeTo(recording: Recording, along: number): number
 	local furthest = recording.furthest

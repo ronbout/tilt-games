@@ -429,6 +429,10 @@ function RollTest.new(kit: any): { open: () -> (), close: () -> () }
 		else
 			gap.Text, gap.TextColor3 = string.format("%.1f behind", -ahead), BEHIND_COLOR
 		end
+		-- The ghost may be out of sight when it falls, or hidden
+		if RollRecording.putBack(recording, seconds) < RollSettings.ghost.fallSeconds then
+			gap.Text = `Ghost fell! {gap.Text}`
+		end
 	end
 
 	-- Records this frame, falls included: the clock keeps running, so the ghost falls and comes back just as the player did
